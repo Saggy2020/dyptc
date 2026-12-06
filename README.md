@@ -27,6 +27,18 @@ Open `http://localhost:3000`:
 - Switch instantly between **English**, **हिन्दी**, and **मराठी** on the first screen.
 - Visit `/auth` to sign in via Phone OTP (`123456`) or launch a 1-click Demo Persona (**Worker**, **Customer**, **Contractor**, or **Admin Verifier**).
 
+## Run with Docker
+
+Docker Compose builds and runs the production image in Demo Mode by default:
+
+```powershell
+docker compose up --build
+```
+
+Open `http://localhost:3000`. To use Supabase or Gemini, copy `.env.example` to `.env`, configure the values there, and rebuild. Set a unique `SESSION_SECRET` of at least 32 characters and set `NEXT_PUBLIC_DEMO_MODE=false` when running outside Demo Mode. Public Supabase values are embedded at image build time, so rebuild after changing them.
+
+Stop the container with `docker compose down`.
+
 ---
 
 ## 2. Production Setup (Supabase + Gemini AI + Vercel)
