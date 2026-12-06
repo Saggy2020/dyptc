@@ -2,8 +2,6 @@
 
 import { useState } from 'react';
 import { Award, CheckCircle2, Download, FileBadge2, QrCode } from 'lucide-react';
-import QRCode from 'qrcode';
-import { jsPDF } from 'jspdf';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,6 +23,11 @@ export function WorkHistoryClient({ worker, history }: WorkHistoryClientProps) {
   async function downloadCertificatePdf(singleEntry?: WorkHistorySeed) {
     setDownloading(true);
     try {
+      const [qrMod, { jsPDF }] = await Promise.all([
+        import('qrcode'),
+        import('jspdf'),
+      ]);
+      const QRCode = qrMod.default ?? qrMod;
       const verifyUrl = `${window.location.origin}/worker/${worker.worker_id}`;
       const qrData = await QRCode.toDataURL(verifyUrl, {
         width: 280,

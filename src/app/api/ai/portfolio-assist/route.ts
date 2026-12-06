@@ -3,13 +3,11 @@ import { z } from 'zod';
 import { fallbackPortfolioAssist } from '@/lib/ai/fallbacks';
 import { generateStructuredWithFallback } from '@/lib/ai/gemini-client';
 import { AI_PROMPTS } from '@/lib/ai/prompts';
+import { parseStrictBody } from '@/lib/security/api-guard';
 import { checkRateLimit } from '@/lib/security/rate-limit';
-
-const PortfolioAssistInputSchema = z.object({
-  imageDataUrl: z.string().min(10).max(3_500_000),
-  tradeHint: z.string().max(100).default('Skilled Craft Work'),
-  targetLang: z.enum(['en', 'hi', 'mr']).default('en'),
-});
+import { getRequestIp } from '@/lib/security/sanitize';
+import { validateAndSanitizeMediaUrl } from '@/lib/security/upload-validation';
+import { PortfolioAssistStrictSchema } from '@/schemas/api-schemas';
 
 const PortfolioAssistOutputSchema = z.object({
   title: z.string(),
@@ -24,21 +22,30 @@ const PortfolioAssistOutputSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get('x-forwarded-for') ?? 'local';
+  const ip = getRequestIp(req);
   if (!checkRateLimit(`ai-port:${ip}`, 20, 60_000).allowed) {
     return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
   }
 
   try {
-    const body = await req.json();
-    const parsed = PortfolioAssistInputSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: 'Upload a valid work photo first.' }, { status: 400 });
+    const bodyRes = await parseStrictBody(
+      req,
+      PortfolioAssistStrictSchema,
+      'Upload a valid work photo first.'
+    );
+    if (!bodyRes.ok) {
+      return bodyRes.response;
     }
 
-    const { imageDataUrl, tradeHint, targetLang } = parsed.data;
-    const match = imageDataUrl.match(/^data:([^;]+);base64,(.+)$/);
-    const inlineMedia = match ? { mimeType: match[1], base64Data: match[2] } : undefined;
+    const { imageDataUrl, tradeHint, targetLang } = bodyRes.data;
+    const mediaCheck = validateAndSanitizeMediaUrl(imageDataUrl, 'image', 3_500_000);
+    if (!mediaCheck.ok) {
+      return NextResponse.json({ error: mediaCheck.error }, { status: 400 });
+    }
+
+    const match = mediaCheck.sanitizedUrl.match(/^data:([^;]+);base64,(.+)$/);
+    const inlineMedia =
+      match && match[1] && match[2] ? { mimeType: match[1], base64Data: match[2] } : undefined;
 
     const result = await generateStructuredWithFallback({
       prompt: AI_PROMPTS.portfolioAssist(tradeHint, targetLang),

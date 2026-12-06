@@ -1,11 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseStrictBody } from '@/lib/security/api-guard';
 import { replyToReview } from '@/lib/services/trust-service';
-
-const ReplySchema = z.object({
-  reply: z.string().trim().min(3).max(400),
-});
+import { ReplyReviewStrictSchema } from '@/schemas/api-schemas';
 
 export async function POST(
   req: NextRequest,
@@ -17,13 +14,16 @@ export async function POST(
   }
 
   const { reviewId } = await context.params;
-  const body = await req.json();
-  const parsed = ReplySchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Enter a valid reply (3–400 chars)' }, { status: 400 });
+  const bodyRes = await parseStrictBody(
+    req,
+    ReplyReviewStrictSchema,
+    'Enter a valid reply (3–400 chars)'
+  );
+  if (!bodyRes.ok) {
+    return bodyRes.response;
   }
 
-  const res = replyToReview(session, reviewId, parsed.data.reply);
+  const res = replyToReview(session, reviewId, bodyRes.data.reply);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: 403 });
   }

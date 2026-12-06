@@ -66,7 +66,7 @@ export function AccessibilityControls({
         onClick={() => toggle('largeText')}
         aria-pressed={prefs.largeText}
         className={cn(
-          'inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors',
+          'inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold',
           prefs.largeText
             ? 'border-primary bg-primary text-primary-foreground'
             : 'bg-card text-foreground hover:bg-muted'
@@ -81,7 +81,7 @@ export function AccessibilityControls({
         onClick={() => toggle('highContrast')}
         aria-pressed={prefs.highContrast}
         className={cn(
-          'inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors',
+          'inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold',
           prefs.highContrast
             ? 'border-secondary bg-secondary text-secondary-foreground'
             : 'bg-card text-foreground hover:bg-muted'
@@ -96,7 +96,7 @@ export function AccessibilityControls({
         onClick={() => toggle('lowBandwidth')}
         aria-pressed={prefs.lowBandwidth}
         className={cn(
-          'inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors',
+          'inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold',
           prefs.lowBandwidth
             ? 'border-emerald-700 bg-emerald-700 text-white'
             : 'bg-card text-foreground hover:bg-muted'

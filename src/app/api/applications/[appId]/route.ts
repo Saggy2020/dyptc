@@ -1,20 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseStrictBody } from '@/lib/security/api-guard';
 import { transitionApplicationStatus } from '@/lib/services/jobs-service';
-
-const UpdateAppSchema = z.object({
-  status: z.enum([
-    'applied',
-    'shortlisted',
-    'interview_call',
-    'hired',
-    'completed',
-    'rejected',
-    'withdrawn',
-  ]),
-  note: z.string().trim().max(300).optional(),
-});
+import { UpdateApplicationStrictSchema } from '@/schemas/api-schemas';
 
 export async function PATCH(
   req: NextRequest,
@@ -26,13 +14,21 @@ export async function PATCH(
   }
 
   const { appId } = await context.params;
-  const body = await req.json();
-  const parsed = UpdateAppSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid status transition' }, { status: 400 });
+  const bodyRes = await parseStrictBody(
+    req,
+    UpdateApplicationStrictSchema,
+    'Invalid status transition'
+  );
+  if (!bodyRes.ok) {
+    return bodyRes.response;
   }
 
-  const res = transitionApplicationStatus(session, appId, parsed.data.status, parsed.data.note);
+  const res = transitionApplicationStatus(
+    session,
+    appId,
+    bodyRes.data.status,
+    bodyRes.data.note
+  );
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: 403 });
   }

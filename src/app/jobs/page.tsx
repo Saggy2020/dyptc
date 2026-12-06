@@ -3,6 +3,13 @@ import { listJobs } from '@/lib/services/jobs-service';
 import { getOrCreateWorkerForSession } from '@/lib/services/workers-service';
 import { getDemoStore } from '@/lib/store/demo-store';
 import { JobsFeedClient } from '@/components/kaamsetu/jobs-feed-client';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Local Skilled Trade Jobs & Work Feed',
+  description:
+    'Browse verified daily-wage, contract, and project work across Pune, Mumbai, Nashik, Delhi, and Bengaluru with fair-wage transparency.',
+};
 
 export default async function JobsPage() {
   const session = await getCurrentSession();

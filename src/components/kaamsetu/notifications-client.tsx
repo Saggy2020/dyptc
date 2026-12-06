@@ -66,26 +66,35 @@ export function NotificationsClient({
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-3">
-          <label className="flex items-center justify-between gap-2 rounded-xl border p-3 text-xs font-bold">
+          <label
+            htmlFor="pref-webpush"
+            className="flex items-center justify-between gap-2 rounded-xl border p-3 text-xs font-bold"
+          >
             <span className="inline-flex items-center gap-1.5">
               <Bell className="h-4 w-4 text-primary" />
               Web Push Alerts
             </span>
-            <Switch checked={webPushPref} onCheckedChange={setWebPushPref} />
+            <Switch id="pref-webpush" checked={webPushPref} onCheckedChange={setWebPushPref} />
           </label>
-          <label className="flex items-center justify-between gap-2 rounded-xl border p-3 text-xs font-bold">
+          <label
+            htmlFor="pref-sms"
+            className="flex items-center justify-between gap-2 rounded-xl border p-3 text-xs font-bold"
+          >
             <span className="inline-flex items-center gap-1.5">
               <Smartphone className="h-4 w-4 text-navy-700" />
               SMS Job Alerts (Stub)
             </span>
-            <Switch checked={smsPref} onCheckedChange={setSmsPref} />
+            <Switch id="pref-sms" checked={smsPref} onCheckedChange={setSmsPref} />
           </label>
-          <label className="flex items-center justify-between gap-2 rounded-xl border p-3 text-xs font-bold">
+          <label
+            htmlFor="pref-whatsapp"
+            className="flex items-center justify-between gap-2 rounded-xl border p-3 text-xs font-bold"
+          >
             <span className="inline-flex items-center gap-1.5">
               <MessageCircle className="h-4 w-4 text-emerald-700" />
               WhatsApp Updates (Stub)
             </span>
-            <Switch checked={waPref} onCheckedChange={setWaPref} />
+            <Switch id="pref-whatsapp" checked={waPref} onCheckedChange={setWaPref} />
           </label>
         </CardContent>
       </Card>

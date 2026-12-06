@@ -1,42 +1,33 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import Image from 'next/image';
 import Link from 'next/link';
 import {
-  Briefcase,
-  GitCompare,
-  Heart,
   List,
   Map as MapIcon,
-  MapPin,
   Mic,
   Navigation,
   Search,
   SlidersHorizontal,
   Sparkles,
-  Star,
-  Truck,
-  Wrench,
-  X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { Input } from '@/components/ui/input';
-import {
-  AvailabilityChip,
-  BharosaScoreBadge,
-  VerificationBadge,
-  WorkerIdBadge,
-} from '@/components/kaamsetu/trust-badges';
-import { TradeIcon } from '@/components/kaamsetu/trade-icon';
 import { getRecentlyViewedWorkerIds } from '@/components/kaamsetu/recently-viewed-tracker';
 import { OCCUPATIONS_SEED } from '@/data/seed';
+import { COMPARE_MAX_WORKERS, DISCOVERY_PAGE_SIZE } from '@/constants/india-workforce';
+import {
+  filterAndSortWorkers,
+  type DiscoverSortMode,
+} from '@/features/discovery/discover-helpers';
+import { WorkerFilterPanel } from '@/features/discovery/worker-filter-panel';
+import { WorkerDirectoryCard } from '@/features/discovery/worker-directory-card';
+import { WorkerCompareTray } from '@/features/discovery/worker-compare-dialog';
 import type { WorkerWithDistance } from '@/lib/services/workers-service';
-import { formatINR, haversineDistanceKm } from '@/lib/utils';
 import type { AppLocale } from '@/i18n/config';
 import type { AvailabilityStatus, LanguageCode, VerificationLevel } from '@/types/domain';
 
@@ -66,6 +57,8 @@ export function DiscoverClient({
   locale,
 }: DiscoverClientProps) {
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
+  const [visibleCount, setVisibleCount] = useState(DISCOVERY_PAGE_SIZE);
   const [occupation, setOccupation] = useState('all');
   const [city, setCity] = useState('all');
   const [pincode, setPincode] = useState('');
@@ -81,9 +74,7 @@ export function DiscoverClient({
   const [hasOwnTransport, setHasOwnTransport] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
 
-  const [sortBy, setSortBy] = useState<
-    'best_match' | 'nearest' | 'highest_rated' | 'most_experienced' | 'recently_active'
-  >('best_match');
+  const [sortBy, setSortBy] = useState<DiscoverSortMode>('best_match');
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [showFilters, setShowFilters] = useState(false);
 
@@ -115,7 +106,11 @@ export function DiscoverClient({
         if (f.availability) setAvailability(f.availability);
         setQuery('');
         setAiSearchMsg(`AI ${f.explanation}`);
+      } else {
+        setAiSearchMsg('AI search unavailable right now — filtering by keyword instead.');
       }
+    } catch {
+      setAiSearchMsg('Offline — using local keyword & trade filters.');
     } finally {
       setAiParsing(false);
     }
@@ -183,93 +178,50 @@ export function DiscoverClient({
     );
   }
 
-  const filteredWorkers = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const verRank: Record<VerificationLevel, number> = {
-      level_0: 0,
-      level_1: 1,
-      level_2: 2,
-      level_3: 3,
-    };
-
-    const list: WorkerWithDistance[] = [];
-    for (const w of initialWorkers) {
-      if (occupation !== 'all' && w.occupation_slug !== occupation) continue;
-      if (city !== 'all' && w.city !== city) continue;
-      if (pincode && !w.pincode.startsWith(pincode.trim())) continue;
-      if (minExp > 0 && w.years_experience < minExp) continue;
-      if (maxWage < 2000 && w.expected_wage_min > maxWage) continue;
-      if (minRating > 0 && w.rating_avg < minRating) continue;
-      if (availability !== 'all' && w.availability !== availability) continue;
-      if (verification !== 'all' && verRank[w.verification_level] < verRank[verification]) continue;
-      if (language !== 'all' && !w.languages_spoken.includes(language)) continue;
-      if (hasPortfolio && w.portfolio_count < 1) continue;
-      if (hasOwnTools && !w.has_own_tools) continue;
-      if (hasOwnTransport && !w.has_own_transport) continue;
-      if (savedOnly && !savedIds.includes(w.id)) continue;
-
-      if (q) {
-        const hay = [
-          w.full_name,
-          w.worker_id,
-          w.occupation_en,
-          w.occupation_hi,
-          w.occupation_mr,
-          w.city,
-          w.area,
-          w.pincode,
-          ...w.skills,
-          ...w.specialisations,
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!hay.includes(q)) continue;
-      }
-
-      const distanceKm = userLocation
-        ? haversineDistanceKm(userLocation.lat, userLocation.lng, w.latitude, w.longitude)
-        : w.distanceKm;
-
-      if (userLocation && distanceKm !== null && distanceKm > radiusKm) continue;
-
-      list.push({ ...w, distanceKm });
-    }
-
-    list.sort((a, b) => {
-      if (sortBy === 'nearest') {
-        if (a.distanceKm !== null && b.distanceKm !== null) return a.distanceKm - b.distanceKm;
-        return b.matchScore - a.matchScore;
-      }
-      if (sortBy === 'highest_rated') return b.rating_avg - a.rating_avg;
-      if (sortBy === 'most_experienced') return b.years_experience - a.years_experience;
-      if (sortBy === 'recently_active') {
-        return new Date(b.last_active_at).getTime() - new Date(a.last_active_at).getTime();
-      }
-      return b.matchScore - a.matchScore;
-    });
-
-    return list;
-  }, [
-    initialWorkers,
-    query,
-    occupation,
-    city,
-    pincode,
-    minExp,
-    maxWage,
-    minRating,
-    availability,
-    verification,
-    language,
-    hasPortfolio,
-    hasOwnTools,
-    hasOwnTransport,
-    savedOnly,
-    savedIds,
-    userLocation,
-    radiusKm,
-    sortBy,
-  ]);
+  const filteredWorkers = useMemo(
+    () =>
+      filterAndSortWorkers(initialWorkers, {
+        query: deferredQuery,
+        occupation,
+        city,
+        pincode,
+        minExp,
+        maxWage,
+        minRating,
+        availability,
+        verification,
+        language,
+        radiusKm,
+        hasPortfolio,
+        hasOwnTools,
+        hasOwnTransport,
+        savedOnly,
+        savedIds,
+        userLocation,
+        sortBy,
+      }),
+    [
+      initialWorkers,
+      deferredQuery,
+      occupation,
+      city,
+      pincode,
+      minExp,
+      maxWage,
+      minRating,
+      availability,
+      verification,
+      language,
+      radiusKm,
+      hasPortfolio,
+      hasOwnTools,
+      hasOwnTransport,
+      savedOnly,
+      savedIds,
+      userLocation,
+      sortBy,
+    ]
+  );
 
   async function toggleSave(workerProfileId: string) {
     if (!isLoggedIn) {
@@ -280,14 +232,18 @@ export function DiscoverClient({
       );
       return;
     }
-    const res = await fetch('/api/saved-workers', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ workerProfileId }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setSavedIds(data.savedIds);
+    try {
+      const res = await fetch('/api/saved-workers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workerProfileId }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSavedIds(data.savedIds);
+      }
+    } catch {
+      // Keep UI state safely if offline
     }
   }
 
@@ -296,7 +252,7 @@ export function DiscoverClient({
       if (prev.includes(workerProfileId)) {
         return prev.filter((id) => id !== workerProfileId);
       }
-      if (prev.length >= 3) {
+      if (prev.length >= COMPARE_MAX_WORKERS) {
         return [...prev.slice(1), workerProfileId];
       }
       return [...prev, workerProfileId];
@@ -312,13 +268,12 @@ export function DiscoverClient({
     () =>
       recentWorkerIds
         .map((wid) => initialWorkers.find((w) => w.worker_id === wid))
-        .filter(Boolean) as WorkerWithDistance[],
+        .filter((w): w is WorkerWithDistance => Boolean(w)),
     [recentWorkerIds, initialWorkers]
   );
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 pb-28 sm:px-6">
-      {/* Header & Search */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -353,7 +308,6 @@ export function DiscoverClient({
           </div>
         </div>
 
-        {/* Search Toolbar */}
         <Card>
           <CardContent className="space-y-3 pt-5">
             <div className="flex flex-col gap-2.5 md:flex-row">
@@ -368,6 +322,7 @@ export function DiscoverClient({
                       runAiSmartSearch(query);
                     }
                   }}
+                  aria-label="Search workers by keyword or natural language"
                   placeholder='Try "mujhe kal Pune mein ek electrician chahiye" or keyword...'
                   className="pl-11 pr-24"
                 />
@@ -468,152 +423,36 @@ export function DiscoverClient({
               )}
             </div>
 
-            {/* Expanded Filter Panel */}
             {showFilters && (
-              <div className="grid gap-3 border-t pt-4 sm:grid-cols-2 md:grid-cols-4">
-                <div>
-                  <label className="mb-1 block text-xs font-bold">Pincode</label>
-                  <Input
-                    value={pincode}
-                    onChange={(e) => setPincode(e.target.value)}
-                    placeholder="e.g. 411038"
-                    maxLength={6}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold">Min Experience</label>
-                  <select
-                    value={minExp}
-                    onChange={(e) => setMinExp(Number(e.target.value))}
-                    className="flex min-h-[44px] w-full rounded-xl border-2 border-input bg-card px-3 text-sm"
-                  >
-                    <option value={0}>Any Experience</option>
-                    <option value={3}>3+ years</option>
-                    <option value={5}>5+ years</option>
-                    <option value={10}>10+ years</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold">Availability</label>
-                  <select
-                    value={availability}
-                    onChange={(e) => setAvailability(e.target.value as AvailabilityStatus | 'all')}
-                    className="flex min-h-[44px] w-full rounded-xl border-2 border-input bg-card px-3 text-sm"
-                  >
-                    <option value="all">Any Status</option>
-                    <option value="available_now">Available Now</option>
-                    <option value="available_from_date">Available Soon</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold">Verification Level</label>
-                  <select
-                    value={verification}
-                    onChange={(e) => setVerification(e.target.value as VerificationLevel | 'all')}
-                    className="flex min-h-[44px] w-full rounded-xl border-2 border-input bg-card px-3 text-sm"
-                  >
-                    <option value="all">All Levels</option>
-                    <option value="level_2">Level 2+ (ID Verified)</option>
-                    <option value="level_3">Level 3 (Work & ID Verified)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold">
-                    Max Daily Wage: {maxWage >= 2000 ? 'Any' : formatINR(maxWage)}
-                  </label>
-                  <input
-                    type="range"
-                    min={600}
-                    max={2000}
-                    step={50}
-                    value={maxWage}
-                    onChange={(e) => setMaxWage(Number(e.target.value))}
-                    className="w-full"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold">Min Rating</label>
-                  <select
-                    value={minRating}
-                    onChange={(e) => setMinRating(Number(e.target.value))}
-                    className="flex min-h-[44px] w-full rounded-xl border-2 border-input bg-card px-3 text-sm"
-                  >
-                    <option value={0}>Any Rating</option>
-                    <option value={4.5}>4.5 ★ & up</option>
-                    <option value={4.8}>4.8 ★ & up</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold">Language Spoken</label>
-                  <select
-                    value={language}
-                    onChange={(e) => setLanguage(e.target.value as LanguageCode | 'all')}
-                    className="flex min-h-[44px] w-full rounded-xl border-2 border-input bg-card px-3 text-sm"
-                  >
-                    <option value="all">Any Language</option>
-                    <option value="hi">Hindi (हिन्दी)</option>
-                    <option value="mr">Marathi (मराठी)</option>
-                    <option value="en">English</option>
-                    <option value="kn">Kannada</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold">
-                    GPS Radius: {radiusKm} km
-                  </label>
-                  <input
-                    type="range"
-                    min={5}
-                    max={50}
-                    step={5}
-                    value={radiusKm}
-                    onChange={(e) => setRadiusKm(Number(e.target.value))}
-                    className="w-full"
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 sm:col-span-2 md:col-span-4">
-                  <button
-                    type="button"
-                    onClick={() => setHasPortfolio(!hasPortfolio)}
-                    className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                      hasPortfolio ? 'border-primary bg-primary text-white' : 'bg-background'
-                    }`}
-                  >
-                    Has Portfolio
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHasOwnTools(!hasOwnTools)}
-                    className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                      hasOwnTools ? 'border-primary bg-primary text-white' : 'bg-background'
-                    }`}
-                  >
-                    Has Own Tools
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHasOwnTransport(!hasOwnTransport)}
-                    className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                      hasOwnTransport ? 'border-primary bg-primary text-white' : 'bg-background'
-                    }`}
-                  >
-                    Has Own Transport
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSavedOnly(!savedOnly)}
-                    className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                      savedOnly ? 'border-secondary bg-secondary text-white' : 'bg-background'
-                    }`}
-                  >
-                    Saved / Shortlisted ({savedIds.length})
-                  </button>
-                </div>
-              </div>
+              <WorkerFilterPanel
+                pincode={pincode}
+                onPincodeChange={setPincode}
+                minExp={minExp}
+                onMinExpChange={setMinExp}
+                availability={availability}
+                onAvailabilityChange={setAvailability}
+                verification={verification}
+                onVerificationChange={setVerification}
+                maxWage={maxWage}
+                onMaxWageChange={setMaxWage}
+                minRating={minRating}
+                onMinRatingChange={setMinRating}
+                language={language}
+                onLanguageChange={setLanguage}
+                radiusKm={radiusKm}
+                onRadiusKmChange={setRadiusKm}
+                hasPortfolio={hasPortfolio}
+                onTogglePortfolio={() => setHasPortfolio(!hasPortfolio)}
+                hasOwnTools={hasOwnTools}
+                onToggleTools={() => setHasOwnTools(!hasOwnTools)}
+                hasOwnTransport={hasOwnTransport}
+                onToggleTransport={() => setHasOwnTransport(!hasOwnTransport)}
+                savedOnly={savedOnly}
+                savedCount={savedIds.length}
+                onToggleSavedOnly={() => setSavedOnly(!savedOnly)}
+              />
             )}
 
-            {/* Results Bar & Sort */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs">
               <span className="font-bold text-secondary">
                 Showing {filteredWorkers.length} skilled worker(s)
@@ -622,16 +461,7 @@ export function DiscoverClient({
                 <span className="font-semibold text-muted-foreground">Sort:</span>
                 <select
                   value={sortBy}
-                  onChange={(e) =>
-                    setSortBy(
-                      e.target.value as
-                        | 'best_match'
-                        | 'nearest'
-                        | 'highest_rated'
-                        | 'most_experienced'
-                        | 'recently_active'
-                    )
-                  }
+                  onChange={(e) => setSortBy(e.target.value as DiscoverSortMode)}
                   aria-label="Sort workers"
                   className="rounded-lg border bg-background px-2.5 py-1.5 font-semibold"
                 >
@@ -647,7 +477,6 @@ export function DiscoverClient({
         </Card>
       </div>
 
-      {/* Recently Viewed Strip */}
       {recentWorkers.length > 0 && (
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -666,9 +495,37 @@ export function DiscoverClient({
         </div>
       )}
 
-      {/* Map OR List View */}
       {viewMode === 'map' ? (
-        <WorkerMap workers={filteredWorkers} userLocation={userLocation} />
+        <div className="space-y-4">
+          <ErrorBoundary title="Map View Unavailable">
+            <WorkerMap workers={filteredWorkers} userLocation={userLocation} />
+          </ErrorBoundary>
+          <section
+            aria-label="Keyboard-accessible map worker list"
+            className="rounded-2xl border bg-card p-4"
+          >
+            <h2 className="text-sm font-bold text-secondary">
+              Map Directory ({filteredWorkers.length} workers — keyboard accessible)
+            </h2>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredWorkers.slice(0, 12).map((w) => (
+                <li key={w.id}>
+                  <Link
+                    href={`/worker/${w.worker_id}`}
+                    className="flex min-h-[44px] items-center justify-between rounded-xl border bg-background px-3 py-2 text-xs font-semibold hover:border-primary hover:bg-muted/50"
+                  >
+                    <span className="truncate text-secondary">
+                      {w.full_name} • {w.occupation_en}
+                    </span>
+                    <span className="shrink-0 pl-2 text-emerald-700">
+                      {w.area}, {w.city}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
       ) : filteredWorkers.length === 0 ? (
         <Card className="py-12 text-center">
           <CardContent>
@@ -679,286 +536,41 @@ export function DiscoverClient({
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredWorkers.map((w) => {
-            const occName =
-              locale === 'hi'
-                ? w.occupation_hi
-                : locale === 'mr'
-                ? w.occupation_mr
-                : w.occupation_en;
-            const occ = OCCUPATIONS_SEED.find((o) => o.slug === w.occupation_slug);
-            const isSaved = savedIds.includes(w.id);
-            const isCompared = compareIds.includes(w.id);
-
-            return (
-              <Card
+        <div className="space-y-5">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredWorkers.slice(0, visibleCount).map((w) => (
+              <WorkerDirectoryCard
                 key={w.id}
-                className={`flex h-full flex-col justify-between transition-shadow hover:shadow-elevated ${
-                  isCompared ? 'ring-2 ring-primary' : ''
-                }`}
+                worker={w}
+                locale={locale}
+                isSaved={savedIds.includes(w.id)}
+                isCompared={compareIds.includes(w.id)}
+                onToggleSave={toggleSave}
+                onToggleCompare={toggleCompare}
+              />
+            ))}
+          </div>
+          {filteredWorkers.length > visibleCount && (
+            <div className="flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setVisibleCount((c) => c + DISCOVERY_PAGE_SIZE)}
               >
-                <CardContent className="pt-5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      <Image
-                        src={w.avatar_url}
-                        alt={w.full_name}
-                        width={56}
-                        height={56}
-                        unoptimized
-                        className="h-14 w-14 rounded-2xl border object-cover"
-                      />
-                      <div>
-                        <h3 className="text-base font-bold text-secondary">{w.full_name}</h3>
-                        <p className="text-sm font-semibold text-saffron-700">{occName}</p>
-                        <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                          <MapPin className="h-3.5 w-3.5 text-saffron-500" />
-                          <span>
-                            {w.area}, {w.city}
-                            {w.distanceKm !== null ? ` • ${w.distanceKm} km` : ''}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => toggleSave(w.id)}
-                        aria-label={isSaved ? 'Remove from shortlist' : 'Save worker'}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border hover:bg-muted"
-                      >
-                        <Heart
-                          className={`h-4 w-4 ${
-                            isSaved ? 'fill-red-500 text-red-500' : 'text-muted-foreground'
-                          }`}
-                        />
-                      </button>
-                      <TradeIcon iconKey={occ?.icon_key ?? 'mason'} size="sm" />
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                    <WorkerIdBadge workerId={w.worker_id} />
-                    <VerificationBadge level={w.verification_level} />
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/60 px-3 py-2">
-                    <BharosaScoreBadge score={w.bharosa_score} />
-                    <div className="flex items-center gap-1 text-sm font-bold text-secondary">
-                      <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
-                      <span>{w.rating_avg.toFixed(1)}</span>
-                      <span className="text-xs font-normal text-muted-foreground">
-                        ({w.reviews_count})
-                      </span>
-                    </div>
-                    <AvailabilityChip status={w.availability} />
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {w.skills.slice(0, 3).map((skill) => (
-                      <Badge key={skill} variant="outline" className="bg-background">
-                        {skill}
-                      </Badge>
-                    ))}
-                  </div>
-
-                  <div className="mt-4 flex items-center justify-between border-t pt-3 text-xs text-muted-foreground">
-                    <div className="flex items-center gap-2.5">
-                      <span className="inline-flex items-center gap-1 font-semibold text-foreground">
-                        <Briefcase className="h-3.5 w-3.5" />
-                        {w.years_experience} yrs
-                      </span>
-                      {w.has_own_tools && <Wrench className="h-3.5 w-3.5 text-emerald-700" />}
-                      {w.has_own_transport && <Truck className="h-3.5 w-3.5 text-navy-700" />}
-                    </div>
-                    <span className="text-sm font-extrabold text-secondary">
-                      {formatINR(w.expected_wage_min)}–{formatINR(w.expected_wage_max)}/d
-                    </span>
-                  </div>
-                </CardContent>
-
-                <div className="flex gap-2 px-5 pb-5 sm:px-6">
-                  <Button
-                    type="button"
-                    variant={isCompared ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => toggleCompare(w.id)}
-                    className="shrink-0"
-                  >
-                    <GitCompare className="h-4 w-4" />
-                    {isCompared ? 'Added' : 'Compare'}
-                  </Button>
-                  <Button asChild variant="secondary" size="sm" className="flex-1">
-                    <Link href={`/worker/${w.worker_id}`}>View Digital Card</Link>
-                  </Button>
-                </div>
-              </Card>
-            );
-          })}
+                Show More Workers ({filteredWorkers.length - visibleCount} remaining)
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Sticky Compare Bar */}
-      {compareWorkers.length > 0 && (
-        <div className="fixed bottom-16 left-0 right-0 z-40 mx-auto max-w-4xl px-4 md:bottom-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-primary bg-secondary p-3.5 text-secondary-foreground shadow-elevated">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-extrabold text-saffron-200">
-                Compare ({compareWorkers.length}/3):
-              </span>
-              {compareWorkers.map((cw) => (
-                <span
-                  key={cw.id}
-                  className="inline-flex items-center gap-1 rounded-lg bg-navy-700 px-2.5 py-1 font-semibold"
-                >
-                  {cw.full_name}
-                  <button
-                    type="button"
-                    onClick={() => toggleCompare(cw.id)}
-                    aria-label={`Remove ${cw.full_name}`}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              ))}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setCompareIds([])}
-                className="text-white hover:bg-navy-700"
-              >
-                Clear
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={compareWorkers.length < 2}
-                onClick={() => setCompareOpen(true)}
-              >
-                <GitCompare className="h-4 w-4" />
-                Compare Now
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Side-by-Side Compare Modal */}
-      <Dialog open={compareOpen} onOpenChange={setCompareOpen}>
-        <DialogContent className="max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>Side-by-Side Worker Comparison</DialogTitle>
-          </DialogHeader>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b bg-muted/50">
-                  <th className="p-3 font-bold text-muted-foreground">Metric</th>
-                  {compareWorkers.map((w) => (
-                    <th key={w.id} className="p-3 font-extrabold text-secondary">
-                      <div>{w.full_name}</div>
-                      <div className="text-xs font-semibold text-saffron-700">
-                        {w.occupation_en}
-                      </div>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                <tr>
-                  <td className="p-3 font-semibold">Bharosa Score</td>
-                  {compareWorkers.map((w) => (
-                    <td key={w.id} className="p-3 font-extrabold text-emerald-700">
-                      {w.bharosa_score} / 100
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold">Verification</td>
-                  {compareWorkers.map((w) => (
-                    <td key={w.id} className="p-3">
-                      <VerificationBadge level={w.verification_level} />
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold">Rating</td>
-                  {compareWorkers.map((w) => (
-                    <td key={w.id} className="p-3 font-bold">
-                      {w.rating_avg.toFixed(1)} ★ ({w.reviews_count})
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold">Experience</td>
-                  {compareWorkers.map((w) => (
-                    <td key={w.id} className="p-3">
-                      {w.years_experience} years
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold">Daily Wage Range</td>
-                  {compareWorkers.map((w) => (
-                    <td key={w.id} className="p-3 font-bold text-secondary">
-                      {formatINR(w.expected_wage_min)}–{formatINR(w.expected_wage_max)}/day
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold">Jobs Completed</td>
-                  {compareWorkers.map((w) => (
-                    <td key={w.id} className="p-3">
-                      {w.jobs_completed_count} ({w.repeat_customers_count} repeat)
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold">Portfolio Items</td>
-                  {compareWorkers.map((w) => (
-                    <td key={w.id} className="p-3">
-                      {w.portfolio_count} project(s)
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold">Tools & Transport</td>
-                  {compareWorkers.map((w) => (
-                    <td key={w.id} className="p-3 text-xs">
-                      {w.has_own_tools ? 'Own Tools' : 'Basic'} •{' '}
-                      {w.has_own_transport ? 'Own Transport' : 'Transit'}
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold">Location / Distance</td>
-                  {compareWorkers.map((w) => (
-                    <td key={w.id} className="p-3 text-xs">
-                      {w.area}, {w.city}
-                      {w.distanceKm !== null ? ` (${w.distanceKm} km away)` : ''}
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="p-3" />
-                  {compareWorkers.map((w) => (
-                    <td key={w.id} className="p-3">
-                      <Button asChild size="sm" variant="secondary" className="w-full">
-                        <Link href={`/worker/${w.worker_id}`}>View Full Card</Link>
-                      </Button>
-                    </td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <WorkerCompareTray
+        compareWorkers={compareWorkers}
+        compareOpen={compareOpen}
+        onOpenChange={setCompareOpen}
+        onRemoveWorker={toggleCompare}
+        onClear={() => setCompareIds([])}
+      />
     </div>
   );
 }

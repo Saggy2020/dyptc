@@ -1,20 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseStrictBody } from '@/lib/security/api-guard';
+import { enforceRateLimit } from '@/lib/security/sanitize';
+import { validateAndSanitizeMediaUrl } from '@/lib/security/upload-validation';
 import { postChatMessage } from '@/lib/services/jobs-service';
 import { getDemoStore } from '@/lib/store/demo-store';
-
-const SendMessageSchema = z
-  .object({
-    applicationId: z.string().optional(),
-    directRequestId: z.string().optional(),
-    body: z.string().trim().max(1500).optional(),
-    attachmentUrl: z.string().max(3_500_000).optional(),
-    attachmentType: z.enum(['image', 'voice_note']).optional(),
-  })
-  .refine((d) => Boolean(d.body || d.attachmentUrl), {
-    message: 'Message text or attachment is required.',
-  });
+import { SendMessageStrictSchema } from '@/schemas/api-schemas';
 
 export async function GET(req: NextRequest) {
   const session = await getCurrentSession();
@@ -48,16 +39,26 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   }
 
-  const body = await req.json();
-  const parsed = SendMessageSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? 'Invalid message payload' },
-      { status: 400 }
-    );
+  const rl = enforceRateLimit(`chat-msg:${session.id}`, 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: rl.error }, { status: 429 });
   }
 
-  const res = postChatMessage(session, parsed.data);
+  const bodyRes = await parseStrictBody(req, SendMessageStrictSchema, 'Invalid message payload');
+  if (!bodyRes.ok) {
+    return bodyRes.response;
+  }
+
+  const payload = { ...bodyRes.data };
+  if (payload.attachmentUrl && payload.attachmentType === 'image') {
+    const imgCheck = validateAndSanitizeMediaUrl(payload.attachmentUrl, 'image', 3_000_000);
+    if (!imgCheck.ok) {
+      return NextResponse.json({ error: imgCheck.error }, { status: 400 });
+    }
+    payload.attachmentUrl = imgCheck.sanitizedUrl;
+  }
+
+  const res = postChatMessage(session, payload);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: 400 });
   }

@@ -125,6 +125,8 @@ export function DirectHireModal({
                   id="dr-title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'dr-form-error' : undefined}
                   placeholder="e.g. Balcony Inverter Point & Earthing Check"
                   required
                 />
@@ -135,6 +137,8 @@ export function DirectHireModal({
                   id="dr-desc"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'dr-form-error' : undefined}
                   placeholder="Describe work, timings, and tools needed..."
                   required
                 />
@@ -167,7 +171,11 @@ export function DirectHireModal({
                   />
                 </div>
               </div>
-              {error && <p className="text-xs font-semibold text-red-700">{error}</p>}
+              {error && (
+                <p id="dr-form-error" role="alert" className="text-xs font-semibold text-red-700">
+                  {error}
+                </p>
+              )}
               <Button type="submit" size="lg" className="w-full" disabled={sending}>
                 {sending ? 'Sending...' : 'Send Direct Request'}
               </Button>

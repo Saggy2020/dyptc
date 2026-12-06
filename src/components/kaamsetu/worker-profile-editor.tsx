@@ -101,7 +101,7 @@ export function WorkerProfileEditor({ initialWorker }: WorkerProfileEditorProps)
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const selectedOcc = useMemo(
-    () => OCCUPATIONS_SEED.find((o) => o.slug === occupationSlug) ?? OCCUPATIONS_SEED[0],
+    () => OCCUPATIONS_SEED.find((o) => o.slug === occupationSlug) ?? OCCUPATIONS_SEED[0]!,
     [occupationSlug]
   );
 
@@ -395,9 +395,10 @@ export function WorkerProfileEditor({ initialWorker }: WorkerProfileEditorProps)
           {/* Skills & Specialisations */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label>Secondary Skills (Tags)</Label>
+              <Label htmlFor="w-skills-add">Secondary Skills (Tags)</Label>
               <div className="flex gap-2">
                 <Input
+                  id="w-skills-add"
                   value={skillInput}
                   onChange={(e) => setSkillInput(e.target.value)}
                   placeholder="e.g. MCB Panel, Inverter"
@@ -411,6 +412,7 @@ export function WorkerProfileEditor({ initialWorker }: WorkerProfileEditorProps)
                 <Button
                   type="button"
                   variant="outline"
+                  aria-label="Add skill"
                   onClick={() => addTag(skillInput, skills, setSkills, () => setSkillInput(''))}
                 >
                   <Plus className="h-4 w-4" />
@@ -433,9 +435,10 @@ export function WorkerProfileEditor({ initialWorker }: WorkerProfileEditorProps)
             </div>
 
             <div className="space-y-2">
-              <Label>Specialisations</Label>
+              <Label htmlFor="w-spec-add">Specialisations</Label>
               <div className="flex gap-2">
                 <Input
+                  id="w-spec-add"
                   value={specInput}
                   onChange={(e) => setSpecInput(e.target.value)}
                   placeholder="e.g. Concealed Wiring"
@@ -451,6 +454,7 @@ export function WorkerProfileEditor({ initialWorker }: WorkerProfileEditorProps)
                 <Button
                   type="button"
                   variant="outline"
+                  aria-label="Add specialisation"
                   onClick={() =>
                     addTag(specInput, specialisations, setSpecialisations, () => setSpecInput(''))
                   }
@@ -478,8 +482,10 @@ export function WorkerProfileEditor({ initialWorker }: WorkerProfileEditorProps)
           </div>
 
           <div className="space-y-2">
-            <Label>Languages Spoken</Label>
-            <div className="flex flex-wrap gap-2">
+            <span id="w-langs-label" className="block text-sm font-semibold text-foreground">
+              Languages Spoken
+            </span>
+            <div role="group" aria-labelledby="w-langs-label" className="flex flex-wrap gap-2">
               {LANG_OPTIONS.map((l) => {
                 const active = languages.includes(l.code);
                 return (
@@ -602,8 +608,10 @@ export function WorkerProfileEditor({ initialWorker }: WorkerProfileEditorProps)
           </div>
 
           <div className="space-y-2">
-            <Label>Preferred Work Type</Label>
-            <div className="flex flex-wrap gap-2">
+            <span id="w-worktype-label" className="block text-sm font-semibold text-foreground">
+              Preferred Work Type
+            </span>
+            <div role="group" aria-labelledby="w-worktype-label" className="flex flex-wrap gap-2">
               {WORK_TYPE_OPTIONS.map((wt) => {
                 const active = preferredWorkTypes.includes(wt.id);
                 return (
@@ -679,9 +687,10 @@ export function WorkerProfileEditor({ initialWorker }: WorkerProfileEditorProps)
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label>Tools Owned</Label>
+            <Label htmlFor="w-tools-add">Tools Owned</Label>
             <div className="flex gap-2">
               <Input
+                id="w-tools-add"
                 value={toolInput}
                 onChange={(e) => setToolInput(e.target.value)}
                 placeholder="e.g. Bosch Hammer Drill, Fluke Multimeter"
@@ -695,6 +704,7 @@ export function WorkerProfileEditor({ initialWorker }: WorkerProfileEditorProps)
               <Button
                 type="button"
                 variant="outline"
+                aria-label="Add tool"
                 onClick={() =>
                   addTag(toolInput, toolsOwned, setToolsOwned, () => setToolInput(''))
                 }
@@ -729,17 +739,38 @@ export function WorkerProfileEditor({ initialWorker }: WorkerProfileEditorProps)
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="flex items-center justify-between gap-2 rounded-xl border p-3 text-sm font-semibold">
+            <label
+              htmlFor="w-transport"
+              className="flex items-center justify-between gap-2 rounded-xl border p-3 text-sm font-semibold"
+            >
               <span>Own Two-Wheeler / Transport</span>
-              <Switch checked={hasOwnTransport} onCheckedChange={setHasOwnTransport} />
+              <Switch
+                id="w-transport"
+                checked={hasOwnTransport}
+                onCheckedChange={setHasOwnTransport}
+              />
             </label>
-            <label className="flex items-center justify-between gap-2 rounded-xl border p-3 text-sm font-semibold">
+            <label
+              htmlFor="w-show-phone"
+              className="flex items-center justify-between gap-2 rounded-xl border p-3 text-sm font-semibold"
+            >
               <span>Show Phone Publicly</span>
-              <Switch checked={showPhonePublic} onCheckedChange={setShowPhonePublic} />
+              <Switch
+                id="w-show-phone"
+                checked={showPhonePublic}
+                onCheckedChange={setShowPhonePublic}
+              />
             </label>
-            <label className="flex items-center justify-between gap-2 rounded-xl border p-3 text-sm font-semibold">
+            <label
+              htmlFor="w-show-pin"
+              className="flex items-center justify-between gap-2 rounded-xl border p-3 text-sm font-semibold"
+            >
               <span>Show Exact Pin (vs Area Only)</span>
-              <Switch checked={showExactLocation} onCheckedChange={setShowExactLocation} />
+              <Switch
+                id="w-show-pin"
+                checked={showExactLocation}
+                onCheckedChange={setShowExactLocation}
+              />
             </label>
           </div>
         </CardContent>

@@ -39,7 +39,7 @@ interface TradeIconProps {
 }
 
 export function TradeIcon({ iconKey, size = 'md', className }: TradeIconProps) {
-  const entry = TRADE_STYLE_MAP[iconKey] ?? TRADE_STYLE_MAP.mason;
+  const entry = TRADE_STYLE_MAP[iconKey] ?? TRADE_STYLE_MAP.mason!;
   const { Icon, bg, fg } = entry;
   const dims =
     size === 'sm' ? 'h-9 w-9 rounded-xl' : size === 'lg' ? 'h-14 w-14 rounded-2xl' : 'h-11 w-11 rounded-xl';

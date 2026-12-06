@@ -1,11 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseStrictBody } from '@/lib/security/api-guard';
 import { reviewPortfolioVerification } from '@/lib/services/trust-service';
-
-const ProjectDecisionSchema = z.object({
-  state: z.enum(['admin_verified', 'customer_confirmed', 'unverified']),
-});
+import { AdminPortfolioDecisionStrictSchema } from '@/schemas/api-schemas';
 
 export async function PATCH(
   req: NextRequest,
@@ -17,13 +14,16 @@ export async function PATCH(
   }
 
   const { projectId } = await context.params;
-  const body = await req.json();
-  const parsed = ProjectDecisionSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid verification state' }, { status: 400 });
+  const bodyRes = await parseStrictBody(
+    req,
+    AdminPortfolioDecisionStrictSchema,
+    'Invalid verification state'
+  );
+  if (!bodyRes.ok) {
+    return bodyRes.response;
   }
 
-  const res = reviewPortfolioVerification(session, projectId, parsed.data.state);
+  const res = reviewPortfolioVerification(session, projectId, bodyRes.data.state);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: 404 });
   }

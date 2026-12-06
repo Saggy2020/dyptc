@@ -1,7 +1,7 @@
 import { CheckCircle2, ShieldAlert, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import type { AvailabilityStatus, VerificationLevel } from '@/types/domain';
 import { cn } from '@/lib/utils';
+import type { AvailabilityStatus, VerificationLevel } from '@/types/domain';
 
 export function VerificationBadge({ level }: { level: VerificationLevel }) {
   if (level === 'level_3') {
@@ -62,26 +62,32 @@ export function BharosaScoreBadge({ score, className }: { score: number; classNa
       )}
       title="Bharosa Score (0-100)"
     >
-      <span className="text-[11px] uppercase tracking-wider opacity-80">Bharosa</span>
+      <span className="text-[11px] uppercase tracking-wider opacity-95">Bharosa</span>
       <span className="text-sm font-extrabold">{score}</span>
-      <span className="opacity-70">/100</span>
+      <span className="opacity-95">/100</span>
     </div>
   );
 }
 
 export function AvailabilityChip({
   status,
+  availableFromDate,
   labels,
 }: {
   status: AvailabilityStatus;
+  availableFromDate?: string;
   labels?: { now: string; soon: string; busy: string };
 }) {
-  const text =
+  const baseText =
     status === 'available_now'
-      ? labels?.now ?? 'Available Now'
+      ? (labels?.now ?? 'Available Now')
       : status === 'available_from_date'
-      ? labels?.soon ?? 'Available Soon'
-      : labels?.busy ?? 'Busy';
+      ? (labels?.soon ?? 'Available Soon')
+      : (labels?.busy ?? 'Busy');
+  const text =
+    status === 'available_from_date' && availableFromDate
+      ? `${baseText} (${availableFromDate})`
+      : baseText;
 
   const dotClass =
     status === 'available_now'

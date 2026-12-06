@@ -3,11 +3,10 @@ import { z } from 'zod';
 import { fallbackNlSearch } from '@/lib/ai/fallbacks';
 import { generateStructuredWithFallback } from '@/lib/ai/gemini-client';
 import { AI_PROMPTS } from '@/lib/ai/prompts';
+import { parseStrictBody } from '@/lib/security/api-guard';
 import { checkRateLimit } from '@/lib/security/rate-limit';
-
-const NlSearchInputSchema = z.object({
-  query: z.string().trim().min(2).max(400),
-});
+import { getRequestIp } from '@/lib/security/sanitize';
+import { NlSearchInputStrictSchema } from '@/schemas/api-schemas';
 
 const NlSearchOutputSchema = z.object({
   occupation_slug: z.string().nullable(),
@@ -20,22 +19,25 @@ const NlSearchOutputSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get('x-forwarded-for') ?? 'local';
+  const ip = getRequestIp(req);
   if (!checkRateLimit(`ai-search:${ip}`, 30, 60_000).allowed) {
     return NextResponse.json({ error: 'Too many search requests' }, { status: 429 });
   }
 
   try {
-    const body = await req.json();
-    const parsed = NlSearchInputSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: 'Enter a natural-language query.' }, { status: 400 });
+    const bodyRes = await parseStrictBody(
+      req,
+      NlSearchInputStrictSchema,
+      'Enter a natural-language query.'
+    );
+    if (!bodyRes.ok) {
+      return bodyRes.response;
     }
 
     const res = await generateStructuredWithFallback({
-      prompt: AI_PROMPTS.nlSearch(parsed.data.query),
+      prompt: AI_PROMPTS.nlSearch(bodyRes.data.query),
       schema: NlSearchOutputSchema,
-      fallback: () => fallbackNlSearch(parsed.data.query),
+      fallback: () => fallbackNlSearch(bodyRes.data.query),
     });
 
     return NextResponse.json({

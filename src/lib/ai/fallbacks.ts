@@ -113,24 +113,25 @@ export function detectCity(text: string): string | null {
 
 export function fallbackVoiceOnboard(transcript: string, uiLang: string) {
   const occSlug = detectOccupationSlug(transcript);
-  const occ = OCCUPATIONS_SEED.find((o) => o.slug === occSlug) ?? OCCUPATIONS_SEED[1];
-  const tradeInfo = TRADE_KEYWORDS.find((t) => t.slug === occSlug) ?? TRADE_KEYWORDS[0];
+  const occ = OCCUPATIONS_SEED.find((o) => o.slug === occSlug) ?? OCCUPATIONS_SEED[1] ?? OCCUPATIONS_SEED[0]!;
+  const tradeInfo = TRADE_KEYWORDS.find((t) => t.slug === occSlug) ?? TRADE_KEYWORDS[0]!;
   const city = detectCity(transcript) ?? 'Pune';
   const matchedArea =
     KNOWN_AREAS.find((a) => transcript.toLowerCase().includes(a.toLowerCase())) ??
     (city === 'Pune' ? 'Kothrud' : city === 'Mumbai' ? 'Andheri West' : 'Central Area');
 
   const expMatch = transcript.match(/(\d+)\s*(saal|years?|yrs?|varsh|वर्षे|साल)/i);
-  const yearsExp = expMatch ? Math.min(45, Number(expMatch[1])) : 5;
+  const yearsExp = expMatch && expMatch[1] ? Math.min(45, Number(expMatch[1])) : 5;
 
   const wageMatch = transcript.match(/(?:rs\.?|₹|rupay|rupees?)?\s*(\d{3,4})/i);
-  const parsedWage = wageMatch ? Number(wageMatch[1]) : occ.recommended_daily_wage_inr;
+  const parsedWage = wageMatch && wageMatch[1] ? Number(wageMatch[1]) : occ.recommended_daily_wage_inr;
   const wageMin = parsedWage >= 400 && parsedWage <= 3000 ? parsedWage : occ.min_daily_wage_inr;
 
   const nameMatch = transcript.match(
     /(?:mera naam|maza naav|my name is|name is)\s+([A-Za-z]+(?:\s+[A-Za-z]+)?)/i
   );
-  const candidateName = nameMatch ? nameMatch[1].replace(/\s+(?:hai|aahe|is)$/i, '').trim() : '';
+  const candidateName =
+    nameMatch && nameMatch[1] ? nameMatch[1].replace(/\s+(?:hai|aahe|is)$/i, '').trim() : '';
   const extractedName =
     candidateName &&
     !KNOWN_CITIES.some((c) => candidateName.toLowerCase().includes(c.toLowerCase()))
@@ -156,8 +157,8 @@ export function fallbackVoiceOnboard(transcript: string, uiLang: string) {
 
 export function fallbackPortfolioAssist(tradeHint: string) {
   const slug = detectOccupationSlug(tradeHint);
-  const occ = OCCUPATIONS_SEED.find((o) => o.slug === slug) ?? OCCUPATIONS_SEED[1];
-  const tradeInfo = TRADE_KEYWORDS.find((t) => t.slug === slug) ?? TRADE_KEYWORDS[0];
+  const occ = OCCUPATIONS_SEED.find((o) => o.slug === slug) ?? OCCUPATIONS_SEED[1] ?? OCCUPATIONS_SEED[0]!;
+  const tradeInfo = TRADE_KEYWORDS.find((t) => t.slug === slug) ?? TRADE_KEYWORDS[0]!;
 
   return {
     title: `${occ.name_en} Site Completion & Finishing`,
@@ -212,8 +213,8 @@ export function fallbackNlSearch(query: string) {
 
 export function fallbackJobAssist(plainDesc: string, cityHint: string) {
   const occSlug = detectOccupationSlug(plainDesc);
-  const occ = OCCUPATIONS_SEED.find((o) => o.slug === occSlug) ?? OCCUPATIONS_SEED[1];
-  const tradeInfo = TRADE_KEYWORDS.find((t) => t.slug === occSlug) ?? TRADE_KEYWORDS[0];
+  const occ = OCCUPATIONS_SEED.find((o) => o.slug === occSlug) ?? OCCUPATIONS_SEED[1] ?? OCCUPATIONS_SEED[0]!;
+  const tradeInfo = TRADE_KEYWORDS.find((t) => t.slug === occSlug) ?? TRADE_KEYWORDS[0]!;
   const city = detectCity(plainDesc) ?? (cityHint || 'Pune');
   const urgent = /today|urgent|aaj|emergency|abhi|लगेच|तुरंत/i.test(plainDesc);
 

@@ -1,12 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseStrictBody } from '@/lib/security/api-guard';
 import { getDemoStore } from '@/lib/store/demo-store';
-
-const MarkReadSchema = z.object({
-  id: z.string().optional(),
-  markAll: z.boolean().optional(),
-});
+import { MarkNotificationsReadStrictSchema } from '@/schemas/api-schemas';
 
 export async function GET() {
   const session = await getCurrentSession();
@@ -27,16 +23,19 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   }
 
-  const body = await req.json();
-  const parsed = MarkReadSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+  const bodyRes = await parseStrictBody(
+    req,
+    MarkNotificationsReadStrictSchema,
+    'Invalid request'
+  );
+  if (!bodyRes.ok) {
+    return bodyRes.response;
   }
 
   const store = getDemoStore();
   for (const n of store.notifications) {
     if (n.user_id !== session.id) continue;
-    if (parsed.data.markAll || n.id === parsed.data.id) {
+    if (bodyRes.data.markAll || n.id === bodyRes.data.id) {
       n.is_read = true;
     }
   }

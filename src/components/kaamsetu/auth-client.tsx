@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useSearchParams } from 'next/navigation';
 import {
   Building2,
   CheckCircle2,
@@ -22,14 +21,16 @@ import { cn } from '@/lib/utils';
 
 type SelectableRole = 'worker' | 'customer' | 'contractor';
 
-export function AuthClient({ demoMode }: { demoMode: boolean }) {
+export function AuthClient({
+  demoMode,
+  initialRole,
+}: {
+  demoMode: boolean;
+  initialRole?: string;
+}) {
   const t = useTranslations('auth');
-  const searchParams = useSearchParams();
-  const initialRoleParam = searchParams.get('role');
   const defaultRole: SelectableRole =
-    initialRoleParam === 'customer' || initialRoleParam === 'contractor'
-      ? initialRoleParam
-      : 'worker';
+    initialRole === 'customer' || initialRole === 'contractor' ? initialRole : 'worker';
 
   const [role, setRole] = useState<SelectableRole>(defaultRole);
   const [channel, setChannel] = useState<'phone' | 'email'>('phone');

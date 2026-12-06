@@ -1,34 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseStrictBody } from '@/lib/security/api-guard';
+import { enforceRateLimit } from '@/lib/security/sanitize';
+import { validateAndSanitizeMediaUrl } from '@/lib/security/upload-validation';
 import {
   addPortfolioProjectForSession,
   getOrCreateWorkerForSession,
 } from '@/lib/services/workers-service';
 import { getDemoStore } from '@/lib/store/demo-store';
-
-const MediaItemSchema = z.object({
-  media_kind: z.enum(['image', 'video']),
-  url: z.string().min(5).max(3_500_000),
-  is_before_image: z.boolean().default(false),
-  is_after_image: z.boolean().default(false),
-  caption: z.string().max(200).default(''),
-  file_hash_sha256: z.string().max(128).optional(),
-  has_exif: z.boolean().optional(),
-});
-
-const CreateProjectSchema = z.object({
-  title: z.string().trim().min(3).max(120),
-  category: z.string().trim().min(2).max(60),
-  description: z.string().trim().min(10).max(1000),
-  project_date: z.string().min(4).max(20),
-  location_area: z.string().trim().min(2).max(100),
-  duration_label: z.string().trim().min(1).max(40),
-  approx_value_inr: z.number().int().min(0).max(50_000_000).optional(),
-  materials_tools_used: z.array(z.string().trim().min(1).max(50)).max(15),
-  client_or_contractor_name: z.string().trim().max(80).optional(),
-  media: z.array(MediaItemSchema).min(1).max(6),
-});
+import { CreateProjectStrictSchema } from '@/schemas/api-schemas';
 
 export async function GET(req: NextRequest) {
   const workerProfileId = req.nextUrl.searchParams.get('workerProfileId');
@@ -41,7 +21,7 @@ export async function GET(req: NextRequest) {
 
   const session = await getCurrentSession();
   if (!session) {
-    return NextResponse.json({ projects: store.projects });
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   }
 
   const worker = getOrCreateWorkerForSession(session);
@@ -58,17 +38,33 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Only workers can add portfolio projects' }, { status: 403 });
   }
 
+  const rl = enforceRateLimit(`portfolio-upload:${session.id}`, 15, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: rl.error }, { status: 429 });
+  }
+
   try {
-    const body = await req.json();
-    const parsed = CreateProjectSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? 'Invalid project fields' },
-        { status: 400 }
-      );
+    const bodyRes = await parseStrictBody(req, CreateProjectStrictSchema, 'Invalid project fields');
+    if (!bodyRes.ok) {
+      return bodyRes.response;
     }
 
-    const result = addPortfolioProjectForSession(session, parsed.data);
+    const sanitizedMedia = [];
+    for (const item of bodyRes.data.media) {
+      const check = validateAndSanitizeMediaUrl(item.url, item.media_kind);
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error }, { status: 400 });
+      }
+      sanitizedMedia.push({
+        ...item,
+        url: check.sanitizedUrl,
+      });
+    }
+
+    const result = addPortfolioProjectForSession(session, {
+      ...bodyRes.data,
+      media: sanitizedMedia,
+    });
     return NextResponse.json({
       ok: true,
       project: result.project,

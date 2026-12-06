@@ -34,6 +34,7 @@ async function main() {
   const occMap = new Map<string, string>();
   for (let i = 0; i < OCCUPATIONS_SEED.length; i++) {
     const o = OCCUPATIONS_SEED[i];
+    if (!o) continue;
     const { data, error } = await supabase
       .from('occupations')
       .upsert(

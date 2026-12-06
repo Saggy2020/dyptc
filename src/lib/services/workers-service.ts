@@ -211,6 +211,32 @@ export function getWorkerDetails(workerIdOrProfileId: string) {
   };
 }
 
+/**
+ * Enforce worker contact consent: unauthenticated viewers always see masked numbers;
+ * authenticated users see the direct phone only if public visibility is consented or they share an active hire/owner/admin relationship.
+ */
+export function canViewWorkerPhone(worker: WorkerSeed, session: SessionUser | null): boolean {
+  if (!session) return false;
+  if (session.role === 'admin' || session.id === worker.user_id) return true;
+  if (worker.show_phone_public) return true;
+
+  const store = getDemoStore();
+  const hasHiredApplication = store.applications.some((app) => {
+    if (app.worker_profile_id !== worker.id) return false;
+    if (app.status !== 'hired' && app.status !== 'completed') return false;
+    const job = store.jobs.find((j) => j.id === app.job_id);
+    return job?.poster_user_id === session.id;
+  });
+  if (hasHiredApplication) return true;
+
+  return store.directRequests.some(
+    (dr) =>
+      dr.worker_profile_id === worker.id &&
+      dr.customer_user_id === session.id &&
+      (dr.status === 'accepted' || dr.status === 'completed')
+  );
+}
+
 export function getOrCreateWorkerForSession(session: SessionUser): WorkerSeed {
   const store = getDemoStore();
   const existing = store.workers.find(
@@ -220,7 +246,7 @@ export function getOrCreateWorkerForSession(session: SessionUser): WorkerSeed {
   );
   if (existing) return existing;
 
-  const occ = OCCUPATIONS_SEED[1]; // default Electrician
+  const occ = OCCUPATIONS_SEED[1] ?? OCCUPATIONS_SEED[0]!; // default Electrician
   const workerId = session.workerId ?? 'KS-MH-26-NEW001';
   const avatarSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="#E85D04"/><text x="60" y="72" text-anchor="middle" font-family="system-ui, sans-serif" font-size="42" font-weight="700" fill="#FFFFFF">${session.fullName
     .split(' ')
@@ -329,7 +355,7 @@ export function updateWorkerForSession(
 ): WorkerSeed {
   const store = getDemoStore();
   const worker = getOrCreateWorkerForSession(session);
-  const occ = OCCUPATIONS_SEED.find((o) => o.slug === input.occupation_slug) ?? OCCUPATIONS_SEED[0];
+  const occ = OCCUPATIONS_SEED.find((o) => o.slug === input.occupation_slug) ?? OCCUPATIONS_SEED[0]!;
 
   const projectsCount = store.projects.filter((p) => p.worker_profile_id === worker.id).length;
   const completeness = computeProfileCompleteness({
@@ -477,7 +503,8 @@ export function addPortfolioProjectForSession(
 
   // Update worker portfolio count and completeness
   const idx = store.workers.findIndex((w) => w.id === worker.id);
-  if (idx >= 0) {
+  const currentWorker = idx >= 0 ? store.workers[idx] : undefined;
+  if (idx >= 0 && currentWorker) {
     const wProjects = store.projects.filter((p) => p.worker_profile_id === worker.id).length;
     const comp = computeProfileCompleteness({
       hasPhoto: Boolean(worker.avatar_url),
@@ -490,7 +517,7 @@ export function addPortfolioProjectForSession(
       verificationLevel: worker.verification_level,
     });
     store.workers[idx] = {
-      ...store.workers[idx],
+      ...currentWorker,
       portfolio_count: Math.max(worker.portfolio_count + 1, wProjects),
       profile_completeness: comp.percentage,
     };

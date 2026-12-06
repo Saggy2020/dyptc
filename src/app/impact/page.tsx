@@ -15,6 +15,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { computeLiveImpactAnalytics } from '@/app/api/impact/route';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Platform Impact & Workforce Metrics',
+  description:
+    'Measured platform telemetry on worker onboarding, ID verification adoption, wage fairness uplift, city/language split, and methodology.',
+};
 
 export default function ImpactDashboardPage() {
   const stats = computeLiveImpactAnalytics();
@@ -46,7 +53,7 @@ export default function ImpactDashboardPage() {
           </p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
             <Link href="/discover">Explore Workers</Link>
           </Button>
@@ -55,6 +62,22 @@ export default function ImpactDashboardPage() {
           </Button>
         </div>
       </div>
+
+      {/* Seeded Demo Data Notice & Methodology */}
+      <Card className="border-saffron-200 bg-saffron-50/50">
+        <CardContent className="space-y-2 pt-5 text-xs leading-relaxed text-foreground">
+          <p className="font-bold text-secondary">
+            Seeded Demo Data & Methodology Note
+          </p>
+          <p>
+            Metrics combine our curated <strong>55-worker Indian baseline dataset</strong> (12 skilled trades,
+            8 cities, 18 sample jobs) with live in-session interactions (new worker signups, verifications, job posts,
+            and completions). Time-to-hire measures hours from job posting to worker hire acceptance; wage fairness tracks
+            offered job rates against state statutory &amp; city multiplier benchmarks (e.g. Mumbai 1.12x, Bengaluru 1.10x,
+            Pune 1.00x).
+          </p>
+        </CardContent>
+      </Card>
 
       {/* Top KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

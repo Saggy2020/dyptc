@@ -309,16 +309,18 @@ export function VoiceOnboardClient({
             <form onSubmit={handleConfirmSave} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-3">
                 <div className="space-y-1">
-                  <Label>Full Name</Label>
+                  <Label htmlFor="vo-name">Full Name</Label>
                   <Input
+                    id="vo-name"
                     value={extracted.full_name}
                     onChange={(e) => setExtracted({ ...extracted, full_name: e.target.value })}
                     required
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>Occupation</Label>
+                  <Label htmlFor="vo-occ">Occupation</Label>
                   <select
+                    id="vo-occ"
                     value={extracted.occupation_slug}
                     onChange={(e) =>
                       setExtracted({ ...extracted, occupation_slug: e.target.value })
@@ -333,8 +335,9 @@ export function VoiceOnboardClient({
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <Label>Experience (Years)</Label>
+                  <Label htmlFor="vo-exp">Experience (Years)</Label>
                   <Input
+                    id="vo-exp"
                     type="number"
                     value={extracted.years_experience}
                     onChange={(e) =>
@@ -343,22 +346,25 @@ export function VoiceOnboardClient({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>City</Label>
+                  <Label htmlFor="vo-city">City</Label>
                   <Input
+                    id="vo-city"
                     value={extracted.city}
                     onChange={(e) => setExtracted({ ...extracted, city: e.target.value })}
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>Area</Label>
+                  <Label htmlFor="vo-area">Area</Label>
                   <Input
+                    id="vo-area"
                     value={extracted.area}
                     onChange={(e) => setExtracted({ ...extracted, area: e.target.value })}
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>Expected Min Daily Wage (₹)</Label>
+                  <Label htmlFor="vo-wage">Expected Min Daily Wage (₹)</Label>
                   <Input
+                    id="vo-wage"
                     type="number"
                     value={extracted.expected_wage_min}
                     onChange={(e) =>
@@ -369,7 +375,7 @@ export function VoiceOnboardClient({
               </div>
 
               <div className="space-y-1">
-                <Label>Detected Skills</Label>
+                <span className="block text-sm font-semibold text-foreground">Detected Skills</span>
                 <div className="flex flex-wrap gap-1.5">
                   {extracted.skills.map((s) => (
                     <Badge key={s} variant="secondary">
@@ -380,8 +386,9 @@ export function VoiceOnboardClient({
               </div>
 
               <div className="space-y-1">
-                <Label>Bio Summary</Label>
+                <Label htmlFor="vo-bio">Bio Summary</Label>
                 <Textarea
+                  id="vo-bio"
                   value={extracted.bio}
                   onChange={(e) => setExtracted({ ...extracted, bio: e.target.value })}
                 />

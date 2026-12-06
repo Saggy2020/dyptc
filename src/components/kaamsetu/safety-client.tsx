@@ -18,20 +18,14 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { TradeIcon } from '@/components/kaamsetu/trade-icon';
 import { OCCUPATIONS_SEED } from '@/data/seed';
+import {
+  CITY_WAGE_MULTIPLIERS,
+  checkOfferedWageFairness,
+} from '@/lib/trust/wage-benchmarks';
 import { formatINR } from '@/lib/utils';
 
-const CITY_MULTIPLIER: Record<string, number> = {
-  Pune: 1.0,
-  Mumbai: 1.12,
-  Bengaluru: 1.1,
-  Delhi: 1.05,
-  Nashik: 0.92,
-  Nagpur: 0.9,
-  Jaipur: 0.92,
-};
-
 export function SafetyClient({ isLoggedIn }: { isLoggedIn: boolean }) {
-  const [selectedSlug, setSelectedSlug] = useState(OCCUPATIONS_SEED[1].slug);
+  const [selectedSlug, setSelectedSlug] = useState(OCCUPATIONS_SEED[1]?.slug ?? 'electrician');
   const [city, setCity] = useState('Pune');
   const [offeredWage, setOfferedWage] = useState('650');
 
@@ -46,12 +40,18 @@ export function SafetyClient({ isLoggedIn }: { isLoggedIn: boolean }) {
   const [disputeMsg, setDisputeMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const occ = OCCUPATIONS_SEED.find((o) => o.slug === selectedSlug) ?? OCCUPATIONS_SEED[0];
-  const mult = CITY_MULTIPLIER[city] ?? 1.0;
-  const cityMin = Math.round((occ.min_daily_wage_inr * mult) / 10) * 10;
-  const cityRec = Math.round((occ.recommended_daily_wage_inr * mult) / 10) * 10;
-  const offeredNum = Number(offeredWage) || 0;
-  const isUnderpaid = offeredNum > 0 && offeredNum < cityMin;
+  const wageAssessment = checkOfferedWageFairness(
+    selectedSlug,
+    city,
+    Number(offeredWage) || 0
+  );
+  const {
+    occupation: occ,
+    cityMinInr: cityMin,
+    cityRecommendedInr: cityRec,
+    offeredWageInr: offeredNum,
+    isUnderpaid,
+  } = wageAssessment;
 
   function triggerSos() {
     if (navigator.geolocation) {
@@ -140,12 +140,14 @@ export function SafetyClient({ isLoggedIn }: { isLoggedIn: boolean }) {
               <Input
                 value={emergencyName}
                 onChange={(e) => setEmergencyName(e.target.value)}
+                aria-label="Emergency contact name"
                 placeholder="Emergency contact name"
                 className="h-9 min-h-[38px] max-w-[200px] bg-white text-xs"
               />
               <Input
                 value={emergencyPhone}
                 onChange={(e) => setEmergencyPhone(e.target.value)}
+                aria-label="Emergency phone number"
                 placeholder="Emergency phone"
                 className="h-9 min-h-[38px] max-w-[160px] bg-white text-xs"
               />
@@ -153,7 +155,7 @@ export function SafetyClient({ isLoggedIn }: { isLoggedIn: boolean }) {
           </div>
 
           <div className="flex flex-col gap-2 sm:items-end">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button type="button" variant="destructive" size="lg" onClick={triggerSos}>
                 <Siren className="h-5 w-5" />
                 Trigger Emergency SOS
@@ -187,8 +189,11 @@ export function SafetyClient({ isLoggedIn }: { isLoggedIn: boolean }) {
           <CardContent className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <Label className="mb-1 block text-xs">Trade</Label>
+                <Label htmlFor="safety-trade" className="mb-1 block text-xs">
+                  Trade
+                </Label>
                 <select
+                  id="safety-trade"
                   value={selectedSlug}
                   onChange={(e) => setSelectedSlug(e.target.value)}
                   className="flex min-h-[44px] w-full rounded-xl border-2 border-input bg-card px-2.5 text-sm font-semibold"
@@ -201,13 +206,16 @@ export function SafetyClient({ isLoggedIn }: { isLoggedIn: boolean }) {
                 </select>
               </div>
               <div>
-                <Label className="mb-1 block text-xs">City</Label>
+                <Label htmlFor="safety-city" className="mb-1 block text-xs">
+                  City
+                </Label>
                 <select
+                  id="safety-city"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   className="flex min-h-[44px] w-full rounded-xl border-2 border-input bg-card px-2.5 text-sm font-semibold"
                 >
-                  {Object.keys(CITY_MULTIPLIER).map((c) => (
+                  {Object.keys(CITY_WAGE_MULTIPLIERS).map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
@@ -215,8 +223,11 @@ export function SafetyClient({ isLoggedIn }: { isLoggedIn: boolean }) {
                 </select>
               </div>
               <div>
-                <Label className="mb-1 block text-xs">Offered Rate (₹/day)</Label>
+                <Label htmlFor="safety-wage" className="mb-1 block text-xs">
+                  Offered Rate (₹/day)
+                </Label>
                 <Input
+                  id="safety-wage"
                   type="number"
                   value={offeredWage}
                   onChange={(e) => setOfferedWage(e.target.value)}

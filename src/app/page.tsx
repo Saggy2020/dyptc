@@ -19,19 +19,21 @@ import { Card, CardContent } from '@/components/ui/card';
 import { LanguageSwitcher } from '@/components/kaamsetu/language-switcher';
 import { TradeIcon } from '@/components/kaamsetu/trade-icon';
 import { WorkerPreviewCard } from '@/components/kaamsetu/worker-preview-card';
+import { HowItWorksTabs } from '@/features/i18n/how-it-works-tabs';
 import {
   OCCUPATIONS_SEED,
   WORKERS_SEED,
   getPlatformImpactSummary,
 } from '@/data/seed';
-import type { AppLocale } from '@/i18n/config';
 import { formatINR } from '@/lib/utils';
+import type { AppLocale } from '@/i18n/config';
 
 export default async function HomePage() {
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const appLocale = locale as AppLocale;
   const impact = getPlatformImpactSummary();
 
+  const heroWorker = WORKERS_SEED[0]!;
   // Showcase 6 top verified workers across cities & trades
   const featuredWorkers = [
     WORKERS_SEED[0], // Ramesh Kamble - Electrician Pune
@@ -40,7 +42,7 @@ export default async function HomePage() {
     WORKERS_SEED[8], // Deepak Verma - AC Tech Mumbai
     WORKERS_SEED[13], // Amol Jadhav - Furniture Craftsman Nashik
     WORKERS_SEED[19], // Manjunath Gowda - Carpenter Bengaluru
-  ];
+  ].filter((w): w is (typeof WORKERS_SEED)[number] => Boolean(w));
 
   return (
     <div>
@@ -77,7 +79,7 @@ export default async function HomePage() {
                   </div>
                   <div className="mt-2">
                     <div className="text-base font-extrabold">{t('landing.ctaWorker')}</div>
-                    <div className="text-xs text-saffron-50">{t('landing.ctaWorkerSub')}</div>
+                    <div className="text-xs text-white">{t('landing.ctaWorkerSub')}</div>
                   </div>
                 </Link>
 
@@ -123,31 +125,31 @@ export default async function HomePage() {
                     <span className="text-xs font-bold uppercase tracking-widest text-saffron-200">
                       KAAM-SETU DIGITAL WORKER ID
                     </span>
-                    <Badge variant="verified" className="border-0 bg-emerald-500 text-white">
+                    <Badge variant="verified" className="border-0 bg-emerald-700 text-white">
                       L3 Verified
                     </Badge>
                   </div>
                   <div className="mt-3 flex items-center gap-3.5">
                     <Image
-                      src={WORKERS_SEED[0].avatar_url}
-                      alt={WORKERS_SEED[0].full_name}
+                      src={heroWorker.avatar_url}
+                      alt={heroWorker.full_name}
                       width={64}
                       height={64}
                       unoptimized
                       className="h-16 w-16 rounded-2xl border-2 border-saffron-500"
                     />
                     <div>
-                      <div className="text-lg font-extrabold">{WORKERS_SEED[0].full_name}</div>
+                      <div className="text-lg font-extrabold">{heroWorker.full_name}</div>
                       <div className="text-sm text-navy-100">
                         {appLocale === 'hi'
-                          ? WORKERS_SEED[0].occupation_hi
+                          ? heroWorker.occupation_hi
                           : appLocale === 'mr'
-                          ? WORKERS_SEED[0].occupation_mr
-                          : WORKERS_SEED[0].occupation_en}{' '}
-                        • {WORKERS_SEED[0].area}, {WORKERS_SEED[0].city}
+                          ? heroWorker.occupation_mr
+                          : heroWorker.occupation_en}{' '}
+                        • {heroWorker.area}, {heroWorker.city}
                       </div>
                       <div className="mt-1 font-mono text-xs font-bold text-saffron-200">
-                        {WORKERS_SEED[0].worker_id}
+                        {heroWorker.worker_id}
                       </div>
                     </div>
                   </div>
@@ -155,7 +157,7 @@ export default async function HomePage() {
                 <CardContent className="grid grid-cols-3 gap-3 pt-4 text-center">
                   <div className="rounded-xl bg-muted/60 p-2.5">
                     <div className="text-lg font-extrabold text-emerald-700">
-                      {WORKERS_SEED[0].bharosa_score}/100
+                      {heroWorker.bharosa_score}/100
                     </div>
                     <div className="text-[11px] font-semibold text-muted-foreground">
                       {t('common.bharosaScore')}
@@ -163,7 +165,7 @@ export default async function HomePage() {
                   </div>
                   <div className="rounded-xl bg-muted/60 p-2.5">
                     <div className="text-lg font-extrabold text-secondary">
-                      {WORKERS_SEED[0].jobs_completed_count}+
+                      {heroWorker.jobs_completed_count}+
                     </div>
                     <div className="text-[11px] font-semibold text-muted-foreground">
                       Confirmed Jobs
@@ -279,6 +281,59 @@ export default async function HomePage() {
                 </p>
               </CardContent>
             </Card>
+          </div>
+
+          <HowItWorksTabs
+            labels={{
+              roleWorkerTab: t('landing.roleWorkerTab'),
+              roleCustomerTab: t('landing.roleCustomerTab'),
+              roleVerifierTab: t('landing.roleVerifierTab'),
+              workerSteps: [
+                t('landing.workerFlow1'),
+                t('landing.workerFlow2'),
+                t('landing.workerFlow3'),
+              ],
+              customerSteps: [
+                t('landing.customerFlow1'),
+                t('landing.customerFlow2'),
+                t('landing.customerFlow3'),
+              ],
+              verifierSteps: [
+                t('landing.verifierFlow1'),
+                t('landing.verifierFlow2'),
+                t('landing.verifierFlow3'),
+              ],
+            }}
+          />
+        </div>
+      </section>
+
+      {/* Ecosystem Narrative: Problem -> Solution -> Innovation -> Feasibility -> Roadmap */}
+      <section className="border-t bg-card py-10">
+        <div className="mx-auto max-w-7xl space-y-5 px-4 sm:px-6">
+          <div>
+            <Badge variant="saffron">{t('landing.storyBadge')}</Badge>
+            <h2 className="mt-2 text-2xl font-extrabold text-secondary sm:text-3xl">
+              {t('landing.storyTitle')}
+            </h2>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {[
+              { title: t('landing.storyProblemTitle'), desc: t('landing.storyProblemDesc') },
+              { title: t('landing.storySolutionTitle'), desc: t('landing.storySolutionDesc') },
+              { title: t('landing.storyInnovationTitle'), desc: t('landing.storyInnovationDesc') },
+              { title: t('landing.storyFeasibilityTitle'), desc: t('landing.storyFeasibilityDesc') },
+              { title: t('landing.storyRoadmapTitle'), desc: t('landing.storyRoadmapDesc') },
+            ].map((item) => (
+              <Card key={item.title} className="bg-background">
+                <CardContent className="space-y-1.5 pt-5">
+                  <h3 className="text-sm font-extrabold uppercase tracking-wide text-primary">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-muted-foreground">{item.desc}</p>
+                </CardContent>
+              </Card>
+            ))}
           </div>
         </div>
       </section>

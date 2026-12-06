@@ -170,7 +170,8 @@ export function ReviewsClient({
 
       {feedback && (
         <div
-          role="status"
+          role={feedback.type === 'err' ? 'alert' : 'status'}
+          aria-live="polite"
           className={`rounded-xl border px-4 py-3 text-xs font-semibold ${
             feedback.type === 'ok'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
@@ -270,13 +271,20 @@ export function ReviewsClient({
                 {dimensions.map((d) => (
                   <div key={d.label} className="rounded-xl border p-3">
                     <div className="text-xs font-bold text-secondary">{d.label}</div>
-                    <div className="mt-2 flex gap-1">
+                    <div
+                      role="radiogroup"
+                      aria-label={d.label}
+                      className="mt-2 flex flex-wrap gap-1.5"
+                    >
                       {[1, 2, 3, 4, 5].map((star) => (
                         <button
                           key={star}
                           type="button"
+                          role="radio"
+                          aria-checked={d.val === star}
+                          aria-label={`${star} out of 5 stars for ${d.label}`}
                           onClick={() => d.setter(star)}
-                          className={`rounded-lg px-2 py-1 text-xs font-bold ${
+                          className={`min-h-[44px] min-w-[44px] rounded-lg px-2 py-1 text-xs font-bold ${
                             star <= d.val
                               ? 'bg-amber-400 text-navy-900'
                               : 'bg-muted text-muted-foreground'

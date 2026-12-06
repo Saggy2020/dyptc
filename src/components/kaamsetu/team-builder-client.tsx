@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { TradeIcon } from '@/components/kaamsetu/trade-icon';
 import { BharosaScoreBadge, VerificationBadge } from '@/components/kaamsetu/trust-badges';
@@ -80,15 +81,24 @@ export function TeamBuilderClient() {
         <CardContent>
           <form onSubmit={handleBuildTeam} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-4">
-              <Textarea
-                value={projectDesc}
-                onChange={(e) => setProjectDesc(e.target.value)}
-                className="sm:col-span-3"
-                placeholder="Describe project type, rooms, city, and timeline..."
-                required
-              />
+              <div className="sm:col-span-3">
+                <Label htmlFor="tb-desc" className="sr-only">
+                  Project Scope Description
+                </Label>
+                <Textarea
+                  id="tb-desc"
+                  value={projectDesc}
+                  onChange={(e) => setProjectDesc(e.target.value)}
+                  placeholder="Describe project type, rooms, city, and timeline..."
+                  required
+                />
+              </div>
               <div className="space-y-3">
+                <Label htmlFor="tb-city" className="sr-only">
+                  City
+                </Label>
                 <Input
+                  id="tb-city"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   placeholder="City (Pune, Mumbai...)"

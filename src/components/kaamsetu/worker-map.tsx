@@ -3,8 +3,8 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import type { WorkerWithDistance } from '@/lib/services/workers-service';
 import { formatINR } from '@/lib/utils';
+import type { WorkerWithDistance } from '@/lib/services/workers-service';
 
 interface WorkerMapProps {
   workers: WorkerWithDistance[];
@@ -70,26 +70,35 @@ export function WorkerMap({ workers, userLocation }: WorkerMapProps) {
 
     clusters.forEach((group) => {
       const first = group[0];
+      if (!first) return;
       bounds.push([first.latitude, first.longitude]);
 
       const count = group.length;
       const icon = L.divIcon({
         className: 'kaamsetu-map-pin',
-        html: `<div style="background:#E85D04;color:#fff;border:2px solid #0F2A4A;border-radius:9999px;min-width:30px;height:30px;padding:0 6px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;box-shadow:0 3px 8px rgba(0,0,0,0.25);">${
+        html: `<div style="background:#BA3D08;color:#fff;border:2px solid #0F2A4A;border-radius:9999px;min-width:30px;height:30px;padding:0 6px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;box-shadow:0 3px 8px rgba(0,0,0,0.25);">${
           count > 1 ? count : '★'
         }</div>`,
         iconSize: [30, 30],
         iconAnchor: [15, 15],
       });
 
+      const esc = (raw: string) =>
+        raw
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+
       const listHtml = group
         .slice(0, 4)
         .map(
           (w) =>
             `<div style="margin-bottom:6px;border-bottom:1px solid #eee;padding-bottom:4px;">
-              <strong>${w.full_name}</strong> (${w.occupation_en})<br/>
-              <span style="font-size:11px;color:#475569;">${w.area}, ${w.city} • Bharosa ${w.bharosa_score}/100 • ${formatINR(w.expected_wage_min)}/day</span><br/>
-              <a href="/worker/${w.worker_id}" style="color:#E85D04;font-weight:700;font-size:11px;">Open Digital Card →</a>
+              <strong>${esc(w.full_name)}</strong> (${esc(w.occupation_en)})<br/>
+              <span style="font-size:11px;color:#475569;">${esc(w.area)}, ${esc(w.city)} • Bharosa ${w.bharosa_score}/100 • ${esc(formatINR(w.expected_wage_min))}/day</span><br/>
+              <a href="/worker/${encodeURIComponent(w.worker_id)}" style="color:#BA3D08;font-weight:700;font-size:11px;">Open Digital Card →</a>
             </div>`
         )
         .join('');
@@ -106,7 +115,7 @@ export function WorkerMap({ workers, userLocation }: WorkerMapProps) {
 
     if (bounds.length > 1) {
       map.fitBounds(bounds, { padding: [36, 36], maxZoom: 12 });
-    } else if (bounds.length === 1) {
+    } else if (bounds.length === 1 && bounds[0]) {
       map.setView(bounds[0], 12);
     }
   }, [workers, userLocation]);

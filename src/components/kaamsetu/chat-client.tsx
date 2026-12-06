@@ -281,7 +281,9 @@ export function ChatClient({
                                   src={m.attachment_url}
                                   controls
                                   className="mt-2 h-9 max-w-[230px]"
-                                />
+                                >
+                                  <track kind="captions" label="Voice message" />
+                                </audio>
                               )}
                             </div>
                           </div>

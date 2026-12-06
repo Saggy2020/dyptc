@@ -5,19 +5,12 @@ import { OCCUPATIONS_SEED } from '@/data/seed';
 import { generateStructuredWithFallback } from '@/lib/ai/gemini-client';
 import { AI_PROMPTS } from '@/lib/ai/prompts';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseJsonBody } from '@/lib/errors';
+import { enforceRateLimit, getRequestIp } from '@/lib/security/sanitize';
 import { pushNotification } from '@/lib/services/jobs-service';
 import { recalculateWorkerBharosa } from '@/lib/services/trust-service';
 import { getOrCreateWorkerForSession } from '@/lib/services/workers-service';
-
-const SubmitAttemptSchema = z.object({
-  assessmentId: z.string().min(1),
-  answers: z.array(z.number().int().min(0).max(3)).min(1),
-});
-
-const GenerateQuizSchema = z.object({
-  occupation_slug: z.string().min(1),
-  lang: z.enum(['en', 'hi', 'mr']).default('en'),
-});
+import { GenerateQuizStrictSchema, SubmitAttemptStrictSchema } from '@/schemas/api-schemas';
 
 const AiQuizOutputSchema = z.object({
   questions: z
@@ -37,19 +30,29 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const body = await req.json();
+  const rl = enforceRateLimit(`assessments:${getRequestIp(req)}`, 25, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: rl.error }, { status: 429 });
+  }
+
+  const jsonRes = await parseJsonBody<Record<string, unknown>>(req);
+  if (!jsonRes.ok) {
+    return NextResponse.json({ error: jsonRes.error.message }, { status: 400 });
+  }
+  const body = jsonRes.data;
 
   // Action A: generate fresh AI scenario quiz for a trade
   if (body.action === 'generate') {
-    const parsedGen = GenerateQuizSchema.safeParse(body);
+    const parsedGen = GenerateQuizStrictSchema.safeParse(body);
     if (!parsedGen.success) {
       return NextResponse.json({ error: 'Invalid trade for quiz generation' }, { status: 400 });
     }
     const occ =
       OCCUPATIONS_SEED.find((o) => o.slug === parsedGen.data.occupation_slug) ??
-      OCCUPATIONS_SEED[1];
+      OCCUPATIONS_SEED[1] ??
+      OCCUPATIONS_SEED[0]!;
     const bankMatch =
-      ASSESSMENTS_BANK.find((a) => a.occupation_slug === occ.slug) ?? ASSESSMENTS_BANK[0];
+      ASSESSMENTS_BANK.find((a) => a.occupation_slug === occ.slug) ?? ASSESSMENTS_BANK[0]!;
 
     const aiRes = await generateStructuredWithFallback({
       prompt: AI_PROMPTS.generateQuiz(occ.name_en, parsedGen.data.lang),
@@ -71,13 +74,13 @@ export async function POST(req: NextRequest) {
 
   // Action B: grade assessment attempt & award Skill Badge
   const session = await getCurrentSession();
-  const parsed = SubmitAttemptSchema.safeParse(body);
+  const parsed = SubmitAttemptStrictSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid quiz answers' }, { status: 400 });
   }
 
   const assessment =
-    ASSESSMENTS_BANK.find((a) => a.id === parsed.data.assessmentId) ?? ASSESSMENTS_BANK[0];
+    ASSESSMENTS_BANK.find((a) => a.id === parsed.data.assessmentId) ?? ASSESSMENTS_BANK[0]!;
 
   let correctCount = 0;
   const feedback = assessment.questions.map((q, idx) => {

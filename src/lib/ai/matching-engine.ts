@@ -38,7 +38,8 @@ export function rankWorkersForJob(job: JobSeed, workers: WorkerSeed[]): RankedWo
     const skillPct =
       job.required_skills.length > 0 ? overlap.length / job.required_skills.length : 0.5;
     score += Math.round(skillPct * 20);
-    if (overlap.length > 0) reasons.push(overlap[0]);
+    const firstOverlap = overlap[0];
+    if (firstOverlap) reasons.push(firstOverlap);
 
     const distKm = haversineDistanceKm(job.latitude, job.longitude, w.latitude, w.longitude);
     if (distKm <= 5) score += 20;

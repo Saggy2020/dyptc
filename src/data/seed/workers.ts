@@ -1,3 +1,5 @@
+import { calculateBharosaScore } from '@/lib/trust/bharosa-engine';
+import { OCCUPATIONS_SEED } from './occupations';
 import type {
   AvailabilityStatus,
   BharosaBreakdown,
@@ -6,7 +8,6 @@ import type {
   WorkType,
   WorkerSeed,
 } from '@/types/domain';
-import { OCCUPATIONS_SEED } from './occupations';
 
 interface RawWorkerBlueprint {
   workerId: string;
@@ -2036,58 +2037,23 @@ const RAW_WORKERS: RawWorkerBlueprint[] = [
   },
 ];
 
-function computeBharosa(w: RawWorkerBlueprint): { score: number; breakdown: BharosaBreakdown } {
-  const verification_pts =
-    w.verification === 'level_3' ? 25 : w.verification === 'level_2' ? 18 : w.verification === 'level_1' ? 10 : 0;
-  const jobs_pts = Math.min(20, Math.round((w.jobsCompleted / 50) * 20));
-  const rating_pts = Math.round((w.rating / 5) * 20);
-  const repeat_customers_pts = Math.min(10, Math.round((w.repeatCustomers / 15) * 10));
-  const portfolio_pts = Math.min(10, w.portfolioCount * 3);
-  const response_pts = w.responseMins <= 15 ? 10 : w.responseMins <= 25 ? 7 : 5;
-  const completeness_pts = w.portfolioCount >= 2 && w.tools.length >= 2 ? 5 : 3;
-
-  const score = Math.min(
-    100,
-    verification_pts +
-      jobs_pts +
-      rating_pts +
-      repeat_customers_pts +
-      portfolio_pts +
-      response_pts +
-      completeness_pts
-  );
-
-  return {
-    score,
-    breakdown: {
-      verification_pts,
-      jobs_pts,
-      rating_pts,
-      repeat_customers_pts,
-      portfolio_pts,
-      response_pts,
-      completeness_pts,
-    },
-  };
-}
-
 const AVATAR_COLORS = ['#E85D04', '#0F2A4A', '#15803D', '#B45309', '#1D4273', '#9A3412'];
 
 function makeAvatarDataUri(name: string, idx: number): string {
   const initials = name
     .split(' ')
-    .map((p) => p[0])
+    .map((p) => p[0] ?? '')
     .join('')
     .slice(0, 2)
     .toUpperCase();
-  const bg = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+  const bg = AVATAR_COLORS[idx % AVATAR_COLORS.length] ?? '#0F2A4A';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="${bg}"/><text x="60" y="72" text-anchor="middle" font-family="system-ui, sans-serif" font-size="42" font-weight="700" fill="#FFFFFF">${initials}</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
 export const WORKERS_SEED: WorkerSeed[] = RAW_WORKERS.map((w, idx) => {
-  const occ = OCCUPATIONS_SEED.find((o) => o.slug === w.occupationSlug) ?? OCCUPATIONS_SEED[0];
-  const { score, breakdown } = computeBharosa(w);
+  const fallbackOcc = OCCUPATIONS_SEED[0]!;
+  const occ = OCCUPATIONS_SEED.find((o) => o.slug === w.occupationSlug) ?? fallbackOcc;
   const preferredWorkTypes: WorkType[] =
     w.yearsExp >= 10 ? ['per_project', 'contract', 'daily_wage'] : ['daily_wage', 'per_project'];
 
@@ -2097,6 +2063,25 @@ export const WORKERS_SEED: WorkerSeed[] = RAW_WORKERS.map((w, idx) => {
       (w.portfolioCount >= 2 ? 15 : 8) +
       (w.verification === 'level_3' ? 15 : w.verification === 'level_2' ? 10 : 4) +
       (w.tools.length >= 2 ? 10 : 5)
+  );
+
+  const verifiedProjects =
+    w.verification === 'level_3'
+      ? Math.max(2, w.portfolioCount)
+      : w.verification === 'level_2'
+      ? 1
+      : 0;
+  const { score, breakdown }: { score: number; breakdown: BharosaBreakdown } = calculateBharosaScore(
+    {
+      verification_level: w.verification,
+      jobs_completed_count: w.jobsCompleted,
+      rating_avg: w.rating,
+      repeat_customers_count: w.repeatCustomers,
+      portfolio_count: w.portfolioCount,
+      avg_response_minutes: w.responseMins,
+      profile_completeness: completeness,
+    },
+    verifiedProjects
   );
 
   return {

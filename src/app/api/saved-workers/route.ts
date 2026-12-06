@@ -1,11 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseStrictBody } from '@/lib/security/api-guard';
 import { getDemoStore } from '@/lib/store/demo-store';
-
-const ToggleSchema = z.object({
-  workerProfileId: z.string().min(1),
-});
+import { ToggleSavedWorkerStrictSchema } from '@/schemas/api-schemas';
 
 export async function GET() {
   const session = await getCurrentSession();
@@ -22,18 +19,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Sign in to save workers' }, { status: 401 });
   }
 
-  const body = await req.json();
-  const parsed = ToggleSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid worker ID' }, { status: 400 });
+  const bodyRes = await parseStrictBody(req, ToggleSavedWorkerStrictSchema, 'Invalid worker ID');
+  if (!bodyRes.ok) {
+    return bodyRes.response;
   }
 
   const store = getDemoStore();
   const current = store.savedWorkers[session.id] ?? [];
-  const exists = current.includes(parsed.data.workerProfileId);
+  const exists = current.includes(bodyRes.data.workerProfileId);
   const updated = exists
-    ? current.filter((id) => id !== parsed.data.workerProfileId)
-    : [...current, parsed.data.workerProfileId];
+    ? current.filter((id) => id !== bodyRes.data.workerProfileId)
+    : [...current, bodyRes.data.workerProfileId];
 
   store.savedWorkers[session.id] = updated;
   return NextResponse.json({ ok: true, saved: !exists, savedIds: updated });

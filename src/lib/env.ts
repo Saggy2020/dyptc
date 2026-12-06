@@ -7,8 +7,11 @@ export function isSupabaseConfigured(): boolean {
 }
 
 export function isDemoMode(): boolean {
-  if (process.env.NEXT_PUBLIC_DEMO_MODE === 'false' && isSupabaseConfigured()) {
+  if (process.env.NEXT_PUBLIC_DEMO_MODE === 'false') {
     return false;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    return process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
   }
   return process.env.NEXT_PUBLIC_DEMO_MODE === 'true' || !isSupabaseConfigured();
 }
@@ -18,10 +21,16 @@ export function isGeminiConfigured(): boolean {
 }
 
 export function getSessionSecret(): string {
-  return (
-    process.env.SESSION_SECRET ||
-    'kaam-setu-local-demo-signing-secret-2026-change-in-prod'
-  );
+  const configured = process.env.SESSION_SECRET;
+  if (configured && configured.length >= 32) {
+    return configured;
+  }
+  if (process.env.NODE_ENV === 'production' && !isDemoMode()) {
+    throw new Error(
+      'SESSION_SECRET must be set to a 32+ character random value when running in non-demo production.'
+    );
+  }
+  return configured || 'kaam-setu-local-demo-signing-secret-2026-change-in-prod';
 }
 
 export function getAppUrl(): string {

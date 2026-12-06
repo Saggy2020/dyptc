@@ -1,15 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseStrictBody } from '@/lib/security/api-guard';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { getOrCreateWorkerForSession } from '@/lib/services/workers-service';
 import { getDemoStore } from '@/lib/store/demo-store';
-
-const EndorseSchema = z.object({
-  toWorkerProfileId: z.string().min(1),
-  skillNote: z.string().trim().min(6).max(300),
-  relationship: z.string().trim().max(40).default('site_teammate'),
-});
+import { EndorseStrictSchema } from '@/schemas/api-schemas';
 
 export async function GET(req: NextRequest) {
   const toWorkerId = req.nextUrl.searchParams.get('workerProfileId');
@@ -37,25 +32,21 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const body = await req.json();
-  const parsed = EndorseSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? 'Invalid endorsement note' },
-      { status: 400 }
-    );
+  const bodyRes = await parseStrictBody(req, EndorseStrictSchema, 'Invalid endorsement note');
+  if (!bodyRes.ok) {
+    return bodyRes.response;
   }
 
   const store = getDemoStore();
   const fromWorker = getOrCreateWorkerForSession(session);
-  if (fromWorker.id === parsed.data.toWorkerProfileId) {
+  if (fromWorker.id === bodyRes.data.toWorkerProfileId) {
     return NextResponse.json({ error: 'You cannot endorse yourself.' }, { status: 400 });
   }
 
   const dup = store.endorsements.find(
     (e) =>
       e.from_worker_id === fromWorker.id &&
-      e.to_worker_id === parsed.data.toWorkerProfileId
+      e.to_worker_id === bodyRes.data.toWorkerProfileId
   );
   if (dup) {
     return NextResponse.json(
@@ -69,9 +60,9 @@ export async function POST(req: NextRequest) {
     from_worker_id: fromWorker.id,
     from_worker_name: fromWorker.full_name,
     from_worker_occupation: fromWorker.occupation_en,
-    to_worker_id: parsed.data.toWorkerProfileId,
-    skill_note: parsed.data.skillNote,
-    relationship: parsed.data.relationship,
+    to_worker_id: bodyRes.data.toWorkerProfileId,
+    skill_note: bodyRes.data.skillNote,
+    relationship: bodyRes.data.relationship,
     created_at: new Date().toISOString(),
   };
 

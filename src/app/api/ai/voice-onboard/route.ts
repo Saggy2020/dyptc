@@ -3,14 +3,10 @@ import { z } from 'zod';
 import { fallbackVoiceOnboard } from '@/lib/ai/fallbacks';
 import { generateStructuredWithFallback } from '@/lib/ai/gemini-client';
 import { AI_PROMPTS } from '@/lib/ai/prompts';
+import { parseStrictBody } from '@/lib/security/api-guard';
 import { checkRateLimit } from '@/lib/security/rate-limit';
-
-const VoiceRequestSchema = z.object({
-  transcript: z.string().trim().min(5).max(1200),
-  uiLang: z.enum(['en', 'hi', 'mr']).default('hi'),
-  audioBase64: z.string().max(4_000_000).optional(),
-  audioMimeType: z.string().max(60).optional(),
-});
+import { getRequestIp } from '@/lib/security/sanitize';
+import { VoiceOnboardStrictSchema } from '@/schemas/api-schemas';
 
 const VoiceExtractionSchema = z.object({
   full_name: z.string().default(''),
@@ -26,22 +22,22 @@ const VoiceExtractionSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get('x-forwarded-for') ?? 'local';
+  const ip = getRequestIp(req);
   if (!checkRateLimit(`ai-voice:${ip}`, 20, 60_000).allowed) {
     return NextResponse.json({ error: 'Too many AI requests, please pause briefly.' }, { status: 429 });
   }
 
   try {
-    const body = await req.json();
-    const parsed = VoiceRequestSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? 'Please speak or enter at least a sentence.' },
-        { status: 400 }
-      );
+    const bodyRes = await parseStrictBody(
+      req,
+      VoiceOnboardStrictSchema,
+      'Please speak or enter at least a sentence.'
+    );
+    if (!bodyRes.ok) {
+      return bodyRes.response;
     }
 
-    const { transcript, uiLang, audioBase64, audioMimeType } = parsed.data;
+    const { transcript, uiLang, audioBase64, audioMimeType } = bodyRes.data;
     const result = await generateStructuredWithFallback({
       prompt: AI_PROMPTS.voiceOnboard(transcript, uiLang),
       inlineMedia:

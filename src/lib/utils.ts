@@ -1,5 +1,10 @@
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import {
+  DEFAULT_STATE_CODE,
+  WORKER_ID_ALPHABET,
+  WORKER_ID_SUFFIX_LENGTH,
+} from '@/constants/india-workforce';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -17,15 +22,17 @@ export function formatINR(amount: number): string {
 }
 
 /**
- * Generate a human-readable unique Worker ID:
- * Format: KS-<STATE CODE>-<YEAR>-<6 char alphanumeric>
- * Example: KS-MH-26-A7K2P9
+ * Generate a cryptographically random, human-readable Worker ID:
+ * Format: `KS-<STATE CODE>-<YEAR>-<6 char alphanumeric>`
+ * Example: `KS-MH-26-A7K2P9`
  */
-export function generateWorkerId(stateCode = 'MH', year = 26): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function generateWorkerId(stateCode = DEFAULT_STATE_CODE, year = 26): string {
+  const bytes = new Uint8Array(WORKER_ID_SUFFIX_LENGTH);
+  globalThis.crypto.getRandomValues(bytes);
   let suffix = '';
-  for (let i = 0; i < 6; i++) {
-    suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+  for (let i = 0; i < WORKER_ID_SUFFIX_LENGTH; i++) {
+    const idx = (bytes[i] ?? 0) % WORKER_ID_ALPHABET.length;
+    suffix += WORKER_ID_ALPHABET.charAt(idx);
   }
   const cleanState = stateCode.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) || 'IN';
   const yy = String(year).slice(-2).padStart(2, '0');

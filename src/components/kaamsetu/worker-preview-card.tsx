@@ -4,6 +4,8 @@ import { Briefcase, MapPin, Star, Wrench, Truck } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { OCCUPATIONS_SEED } from '@/data/seed';
+import { formatINR } from '@/lib/utils';
 import {
   AvailabilityChip,
   BharosaScoreBadge,
@@ -11,8 +13,6 @@ import {
   WorkerIdBadge,
 } from './trust-badges';
 import { TradeIcon } from './trade-icon';
-import { OCCUPATIONS_SEED } from '@/data/seed';
-import { formatINR } from '@/lib/utils';
 import type { AppLocale } from '@/i18n/config';
 import type { WorkerSeed } from '@/types/domain';
 
@@ -84,6 +84,7 @@ export function WorkerPreviewCard({ worker, locale, labels }: WorkerPreviewCardP
           </div>
           <AvailabilityChip
             status={worker.availability}
+            availableFromDate={worker.available_from_date}
             labels={{ now: labels.now, soon: labels.soon, busy: labels.busy }}
           />
         </div>

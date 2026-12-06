@@ -10,10 +10,9 @@ import {
   Smartphone,
   ShieldCheck,
 } from 'lucide-react';
-import QRCode from 'qrcode';
-import { jsPDF } from 'jspdf';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { buildWorkerProfilePath, buildWorkerQrPayload } from '@/lib/qr/worker-qr';
 import type { WorkerSeed } from '@/types/domain';
 
 interface WorkerQrCardProps {
@@ -27,17 +26,23 @@ export function WorkerQrCard({ worker, occupationLabel }: WorkerQrCardProps) {
   const [downloading, setDownloading] = useState(false);
   const [a2hsTip, setA2hsTip] = useState(false);
 
-  const profilePath = `/worker/${worker.worker_id}`;
+  const profilePath = buildWorkerProfilePath(worker.worker_id);
   const getShareUrl = () =>
-    typeof window !== 'undefined' ? `${window.location.origin}${profilePath}` : profilePath;
+    typeof window !== 'undefined'
+      ? buildWorkerQrPayload(window.location.origin, worker.worker_id)
+      : profilePath;
 
   useEffect(() => {
     const url = `${window.location.origin}${profilePath}`;
-    QRCode.toDataURL(url, {
-      width: 320,
-      margin: 2,
-      color: { dark: '#0F2A4A', light: '#FFFFFF' },
-    })
+    import('qrcode')
+      .then((mod) => {
+        const QR = mod.default ?? mod;
+        return QR.toDataURL(url, {
+          width: 320,
+          margin: 2,
+          color: { dark: '#0F2A4A', light: '#FFFFFF' },
+        });
+      })
       .then(setQrDataUrl)
       .catch(() => undefined);
   }, [profilePath]);
@@ -61,6 +66,11 @@ export function WorkerQrCard({ worker, occupationLabel }: WorkerQrCardProps) {
   async function handleDownloadPdfCard() {
     setDownloading(true);
     try {
+      const [qrMod, { jsPDF }] = await Promise.all([
+        import('qrcode'),
+        import('jspdf'),
+      ]);
+      const QRCode = qrMod.default ?? qrMod;
       const shareUrl = getShareUrl();
       const qr =
         qrDataUrl ||
@@ -179,10 +189,10 @@ export function WorkerQrCard({ worker, occupationLabel }: WorkerQrCardProps) {
             <Image
               src={qrDataUrl}
               alt={`QR code for ${worker.worker_id}`}
-              width={168}
-              height={168}
+              width={176}
+              height={176}
               unoptimized
-              className="h-42 w-42 rounded-xl"
+              className="h-44 w-44 rounded-xl"
             />
           ) : (
             <div className="flex h-40 w-40 items-center justify-center rounded-xl bg-muted text-xs text-muted-foreground">

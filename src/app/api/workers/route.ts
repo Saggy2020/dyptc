@@ -1,45 +1,70 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { searchWorkers } from '@/lib/services/workers-service';
-import type { AvailabilityStatus, LanguageCode, VerificationLevel } from '@/types/domain';
+import { getCurrentSession } from '@/lib/auth/session';
+import { enforceRateLimit, getRequestIp } from '@/lib/security/sanitize';
+import { canViewWorkerPhone, searchWorkers } from '@/lib/services/workers-service';
+import { WorkerSearchQuerySchema } from '@/schemas/domain-schemas';
 
 export async function GET(req: NextRequest) {
+  const rl = enforceRateLimit(`search:${getRequestIp(req)}`, 60, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: rl.error }, { status: 429 });
+  }
+
   const sp = req.nextUrl.searchParams;
+  const rawQuery: Record<string, unknown> = {};
+  for (const [k, v] of sp.entries()) {
+    if (v === '') continue;
+    if (k === 'hasPortfolio' || k === 'hasOwnTools' || k === 'hasOwnTransport') {
+      rawQuery[k] = v === 'true';
+    } else {
+      rawQuery[k] = v;
+    }
+  }
 
-  const latParam = sp.get('lat');
-  const lngParam = sp.get('lng');
-  const lat = latParam ? Number(latParam) : undefined;
-  const lng = lngParam ? Number(lngParam) : undefined;
+  const parsed = WorkerSearchQuerySchema.safeParse(rawQuery);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? 'Invalid search parameters' },
+      { status: 400 }
+    );
+  }
 
+  const f = parsed.data;
   const workers = searchWorkers({
-    q: sp.get('q') ?? undefined,
-    occupation: sp.get('occupation') ?? undefined,
-    city: sp.get('city') ?? undefined,
-    pincode: sp.get('pincode') ?? undefined,
-    minExp: sp.get('minExp') ? Number(sp.get('minExp')) : undefined,
-    maxWage: sp.get('maxWage') ? Number(sp.get('maxWage')) : undefined,
-    minRating: sp.get('minRating') ? Number(sp.get('minRating')) : undefined,
-    availability: (sp.get('availability') as AvailabilityStatus | 'all') ?? 'all',
-    verification: (sp.get('verification') as VerificationLevel | 'all') ?? 'all',
-    language: (sp.get('language') as LanguageCode | 'all') ?? 'all',
-    hasPortfolio: sp.get('hasPortfolio') === 'true',
-    hasOwnTools: sp.get('hasOwnTools') === 'true',
-    hasOwnTransport: sp.get('hasOwnTransport') === 'true',
-    lat: Number.isFinite(lat) ? lat : undefined,
-    lng: Number.isFinite(lng) ? lng : undefined,
-    radiusKm: sp.get('radiusKm') ? Number(sp.get('radiusKm')) : undefined,
-    sort:
-      (sp.get('sort') as
-        | 'best_match'
-        | 'nearest'
-        | 'highest_rated'
-        | 'most_experienced'
-        | 'recently_active') ?? 'best_match',
+    q: f.q,
+    occupation: f.occupation,
+    city: f.city,
+    pincode: f.pincode,
+    minExp: f.minExp,
+    maxWage: f.maxWage,
+    minRating: f.minRating,
+    availability: f.availability ?? 'all',
+    verification: f.verification ?? 'all',
+    language: f.language ?? 'all',
+    hasPortfolio: f.hasPortfolio ?? false,
+    hasOwnTools: f.hasOwnTools ?? false,
+    hasOwnTransport: f.hasOwnTransport ?? false,
+    lat: f.lat,
+    lng: f.lng,
+    radiusKm: f.radiusKm,
+    sort: f.sort ?? 'best_match',
   });
 
-  // Never expose private phone numbers in bulk search unless show_phone_public is true
+  const session = await getCurrentSession();
+
+  // Never expose private phone numbers or emails in bulk search without DPDP consent
   const sanitized = workers.map((w) => ({
     ...w,
-    phone: w.show_phone_public ? w.phone : undefined,
+    email: undefined,
+    phone: canViewWorkerPhone(w, session) ? w.phone : undefined,
+    latitude:
+      w.show_exact_location || session?.id === w.user_id || session?.role === 'admin'
+        ? w.latitude
+        : Math.round(w.latitude * 100) / 100,
+    longitude:
+      w.show_exact_location || session?.id === w.user_id || session?.role === 'admin'
+        ? w.longitude
+        : Math.round(w.longitude * 100) / 100,
   }));
 
   return NextResponse.json({

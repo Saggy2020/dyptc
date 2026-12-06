@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kaam-setu-shell-v1';
+const CACHE_NAME = 'kaam-setu-shell-v2';
 const OFFLINE_URL = '/offline';
 
 const SHELL_ASSETS = [
@@ -30,14 +30,25 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/api/')) return;
+  // Never intercept or cache API calls or dynamic Next.js RSC payloads (auth/session/locale-sensitive)
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/api/') ||
+    url.searchParams.has('_rsc') ||
+    event.request.headers.has('rsc')
+  ) {
+    return;
+  }
 
+  // Navigations: network-first with cached/offline fallback
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
           return res;
         })
         .catch(async () => {
@@ -48,13 +59,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Immutable static assets only: cache-first for low-bandwidth 2G/3G efficiency
+  const isImmutableAsset =
+    url.pathname.startsWith('/_next/static/') ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname === '/manifest.webmanifest';
+
+  if (!isImmutableAsset) return;
+
   event.respondWith(
     caches.match(event.request).then(
       (cached) =>
         cached ||
         fetch(event.request)
           .then((res) => {
-            if (res.ok && url.origin === self.location.origin) {
+            if (res.ok) {
               const clone = res.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
             }

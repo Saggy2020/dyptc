@@ -12,7 +12,7 @@
     --card-foreground: 220 39% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 220 39% 11%;
-    --primary: 23 96% 46%; /* Saffron Orange #E85D04 */
+    --primary: 19 92% 38%; /* Accessible Deep Saffron #BA3D08 (>= 5.4:1 with white) */
     --primary-foreground: 0 0% 100%;
     --secondary: 213 66% 17%; /* Deep Trust Blue #0F2A4A */
     --secondary-foreground: 0 0% 100%;
@@ -28,7 +28,7 @@
     --warning-foreground: 0 0% 100%;
     --border: 33 22% 86%;
     --input: 33 22% 84%;
-    --ring: 23 96% 46%;
+    --ring: 19 92% 38%;
     --radius: 0.75rem;
   }
 
@@ -64,7 +64,7 @@
     --foreground: 0 0% 0%;
     --card: 0 0% 100%;
     --card-foreground: 0 0% 0%;
-    --primary: 22 100% 40%;
+    --primary: 19 95% 30%;
     --secondary: 215 80% 14%;
     --muted: 0 0% 93%;
     --muted-foreground: 0 0% 15%;
@@ -88,6 +88,25 @@
   /* Strong WCAG AA keyboard & touch focus rings */
   :focus-visible {
     @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  /* Respect OS reduced-motion preference globally */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Respect OS prefers-contrast: more preference */
+  @media (prefers-contrast: more) {
+    :root {
+      --border: 215 28% 35%;
+    }
   }
 }
 

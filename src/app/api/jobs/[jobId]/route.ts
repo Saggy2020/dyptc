@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseStrictBody } from '@/lib/security/api-guard';
+import { getOrCreateWorkerForSession } from '@/lib/services/workers-service';
 import { getDemoStore } from '@/lib/store/demo-store';
-
-const UpdateJobStatusSchema = z.object({
-  status: z.enum(['open', 'in_progress', 'completed', 'cancelled', 'expired']),
-});
+import { UpdateJobStatusStrictSchema } from '@/schemas/api-schemas';
 
 export async function GET(
   _req: NextRequest,
@@ -18,8 +16,25 @@ export async function GET(
     return NextResponse.json({ error: 'Job not found' }, { status: 404 });
   }
 
-  const applications = store.applications.filter((a) => a.job_id === job.id);
-  return NextResponse.json({ job, applications });
+  const session = await getCurrentSession();
+  if (!session) {
+    return NextResponse.json({ job, applications: [] });
+  }
+
+  if (job.poster_user_id === session.id || session.role === 'admin') {
+    const applications = store.applications.filter((a) => a.job_id === job.id);
+    return NextResponse.json({ job, applications });
+  }
+
+  if (session.role === 'worker') {
+    const worker = getOrCreateWorkerForSession(session);
+    const ownApplications = store.applications.filter(
+      (a) => a.job_id === job.id && a.worker_profile_id === worker.id
+    );
+    return NextResponse.json({ job, applications: ownApplications });
+  }
+
+  return NextResponse.json({ job, applications: [] });
 }
 
 export async function PATCH(
@@ -41,12 +56,11 @@ export async function PATCH(
     return NextResponse.json({ error: 'Unauthorized to update this job' }, { status: 403 });
   }
 
-  const body = await req.json();
-  const parsed = UpdateJobStatusSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
+  const bodyRes = await parseStrictBody(req, UpdateJobStatusStrictSchema, 'Invalid status');
+  if (!bodyRes.ok) {
+    return bodyRes.response;
   }
 
-  job.status = parsed.data.status;
+  job.status = bodyRes.data.status;
   return NextResponse.json({ ok: true, job });
 }

@@ -1,23 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseStrictBody } from '@/lib/security/api-guard';
+import { enforceRateLimit } from '@/lib/security/sanitize';
 import { submitVerificationRequest } from '@/lib/services/trust-service';
 import { getOrCreateWorkerForSession } from '@/lib/services/workers-service';
 import { getDemoStore } from '@/lib/store/demo-store';
-
-const SubmitVerSchema = z.object({
-  target_level: z.enum(['level_2', 'level_3']),
-  doc_type: z.enum([
-    'aadhaar_last4',
-    'pan',
-    'eshram',
-    'voter_id',
-    'driving_license',
-    'skill_india',
-  ]),
-  identifier_input: z.string().trim().min(4).max(20),
-  submitted_notes: z.string().trim().min(5).max(500),
-});
+import { SubmitVerStrictSchema } from '@/schemas/api-schemas';
 
 export async function GET() {
   const session = await getCurrentSession();
@@ -41,16 +29,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Worker account required' }, { status: 403 });
   }
 
-  const body = await req.json();
-  const parsed = SubmitVerSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? 'Invalid verification fields' },
-      { status: 400 }
-    );
+  const rl = enforceRateLimit(`ver-submit:${session.id}`, 10, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: rl.error }, { status: 429 });
   }
 
-  const res = submitVerificationRequest(session, parsed.data);
+  const bodyRes = await parseStrictBody(
+    req,
+    SubmitVerStrictSchema,
+    'Invalid verification fields'
+  );
+  if (!bodyRes.ok) {
+    return bodyRes.response;
+  }
+
+  const res = submitVerificationRequest(session, bodyRes.data);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: 400 });
   }

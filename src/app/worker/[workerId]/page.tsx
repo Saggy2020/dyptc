@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -32,8 +31,9 @@ import { ReportModal } from '@/components/kaamsetu/report-modal';
 import { EndorsementsPanel } from '@/components/kaamsetu/endorsements-panel';
 import { getDemoStore } from '@/lib/store/demo-store';
 import { getCurrentSession } from '@/lib/auth/session';
-import { getWorkerDetails } from '@/lib/services/workers-service';
+import { canViewWorkerPhone, getWorkerDetails } from '@/lib/services/workers-service';
 import { formatINR, maskPhoneNumber } from '@/lib/utils';
+import type { Metadata } from 'next';
 
 export async function generateMetadata({
   params,
@@ -69,7 +69,7 @@ export default async function PublicWorkerProfilePage({
   const { worker, projects, reviews, liveStatus, qrScansCount } = details;
   const store = getDemoStore();
   const workerEndorsements = store.endorsements.filter((e) => e.to_worker_id === worker.id);
-  const canSeePhone = worker.show_phone_public || Boolean(session);
+  const canSeePhone = canViewWorkerPhone(worker, session);
   const isOwner = Boolean(session && session.workerId === worker.worker_id);
 
   const occName =
@@ -169,7 +169,10 @@ export default async function PublicWorkerProfilePage({
                     ({worker.reviews_count} reviews • {worker.jobs_completed_count} jobs)
                   </span>
                 </div>
-                <AvailabilityChip status={worker.availability} />
+                <AvailabilityChip
+                  status={worker.availability}
+                  availableFromDate={worker.available_from_date}
+                />
                 <div className="text-base font-extrabold text-secondary">
                   {formatINR(worker.expected_wage_min)}–{formatINR(worker.expected_wage_max)} / day
                 </div>
@@ -226,11 +229,18 @@ export default async function PublicWorkerProfilePage({
                         <span>{worker.phone}</span>
                       ) : (
                         <span className="text-xs text-muted-foreground">
-                          {maskPhoneNumber(worker.phone)} (
-                          <Link href="/auth" className="font-bold text-primary underline">
-                            Sign in to unlock phone
-                          </Link>
-                          )
+                          {maskPhoneNumber(worker.phone)}{' '}
+                          {session ? (
+                            <span>(Protected — send Direct Hire Enquiry to connect)</span>
+                          ) : (
+                            <>
+                              (
+                              <Link href="/auth" className="font-bold text-primary underline">
+                                Sign in to unlock contact
+                              </Link>
+                              )
+                            </>
+                          )}
                         </span>
                       )}
                     </div>

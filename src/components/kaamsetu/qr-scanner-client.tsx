@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { WorkerIdBadge } from '@/components/kaamsetu/trust-badges';
+import { extractWorkerId } from '@/lib/qr/worker-qr';
 
 interface VerifyResult {
   found: boolean;
@@ -52,15 +53,6 @@ export function QrScannerClient() {
       }
     };
   }, []);
-
-  function extractWorkerId(rawText: string): string {
-    const trimmed = rawText.trim();
-    const match = trimmed.match(/KS-[A-Z]{2}-\d{2}-[A-Z0-9]{6}/i);
-    if (match) return match[0].toUpperCase();
-    const parts = trimmed.split('/worker/');
-    if (parts[1]) return parts[1].split(/[?#]/)[0].toUpperCase();
-    return trimmed.toUpperCase();
-  }
 
   async function verifyWorkerCode(rawText: string) {
     const code = extractWorkerId(rawText);

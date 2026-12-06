@@ -1,5 +1,5 @@
-import type { z } from 'zod';
 import { isGeminiConfigured } from '@/lib/env';
+import type { z } from 'zod';
 
 interface GeminiInlinePart {
   inlineData: {

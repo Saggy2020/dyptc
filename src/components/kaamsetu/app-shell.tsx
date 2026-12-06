@@ -15,13 +15,13 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { LanguageSwitcher } from './language-switcher';
 import { AccessibilityControls } from './accessibility-controls';
-import { Button } from '@/components/ui/button';
 import { WorkerIdBadge } from './trust-badges';
 import type { AppLocale } from '@/i18n/config';
 import type { SessionUser } from '@/types/domain';
-import { cn } from '@/lib/utils';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -62,29 +62,33 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen flex-col pb-20 md:pb-0">
-      {/* Top Accessibility & Demo Ribbon */}
-      <div className="border-b bg-navy-900 px-3 py-1.5 text-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2">
-            {demoMode && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-saffron-500/20 px-2.5 py-0.5 font-semibold text-saffron-200 ring-1 ring-saffron-500/40">
-                <ShieldCheck className="h-3.5 w-3.5 text-saffron-400" />
-                {t('common.demoBadge')}
-              </span>
-            )}
-          </div>
-          <AccessibilityControls
-            labels={{
-              largeText: t('common.largeText'),
-              highContrast: t('common.highContrast'),
-              lowBandwidth: t('common.lowBandwidth'),
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Main Header */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-primary-foreground focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+      {/* Main Header (includes Top Accessibility & Demo Ribbon inside header landmark) */}
       <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
+        <div className="border-b bg-navy-900 px-3 py-1.5 text-white">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2">
+              {demoMode && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-saffron-500/20 px-2.5 py-0.5 font-semibold text-saffron-200 ring-1 ring-saffron-500/40">
+                  <ShieldCheck className="h-3.5 w-3.5 text-saffron-400" />
+                  {t('common.demoBadge')}
+                </span>
+              )}
+            </div>
+            <AccessibilityControls
+              labels={{
+                largeText: t('common.largeText'),
+                highContrast: t('common.highContrast'),
+                lowBandwidth: t('common.lowBandwidth'),
+              }}
+            />
+          </div>
+        </div>
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5 focus-visible:rounded-xl">
             <Image
@@ -118,8 +122,9 @@ export function AppShell({
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'inline-flex min-h-[42px] items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors',
+                    'inline-flex min-h-[44px] items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors',
                     active
                       ? 'bg-saffron-50 text-saffron-700'
                       : 'text-foreground/80 hover:bg-muted hover:text-foreground'
@@ -141,7 +146,8 @@ export function AppShell({
                   href="/chat"
                   title="In-App Chat"
                   aria-label="In-App Chat"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border bg-background hover:bg-muted"
+                  aria-current={pathname === '/chat' ? 'page' : undefined}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border bg-background hover:bg-muted"
                 >
                   <MessageSquare className="h-4 w-4 text-secondary" />
                 </Link>
@@ -149,7 +155,8 @@ export function AppShell({
                   href="/notifications"
                   title="Notifications"
                   aria-label="Notifications"
-                  className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border bg-background hover:bg-muted"
+                  aria-current={pathname === '/notifications' ? 'page' : undefined}
+                  className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border bg-background hover:bg-muted"
                 >
                   <Bell className="h-4 w-4 text-secondary" />
                   {unreadNotifications > 0 && (
@@ -160,7 +167,8 @@ export function AppShell({
                 </Link>
                 <Link
                   href="/dashboard"
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border bg-background px-3 py-1.5 text-sm font-semibold hover:bg-muted"
+                  aria-current={pathname === '/dashboard' ? 'page' : undefined}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border bg-background px-3 py-1.5 text-sm font-semibold hover:bg-muted"
                 >
                   <span className="max-w-[100px] truncate">{session.fullName}</span>
                   {session.workerId && (
@@ -190,7 +198,9 @@ export function AppShell({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1">{children}</main>
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+        {children}
+      </main>
 
       {/* Footer */}
       <footer className="border-t bg-card py-8">
@@ -214,6 +224,10 @@ export function AppShell({
             <span>•</span>
             <Link href="/settings" className="hover:text-primary">
               Settings
+            </Link>
+            <span>•</span>
+            <Link href="/privacy" className="hover:text-primary">
+              Privacy (DPDP)
             </Link>
             <span>•</span>
             <Link href="/design-system" className="hover:text-primary">
@@ -240,6 +254,7 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? 'page' : undefined}
                 className={cn(
                   'flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-semibold',
                   active ? 'bg-saffron-50 text-saffron-700' : 'text-muted-foreground'

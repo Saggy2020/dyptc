@@ -1,6 +1,6 @@
 'use client';
 
-import { useTransition } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Globe } from 'lucide-react';
 import { LOCALE_REGISTRY, SUPPORTED_LOCALES, type AppLocale } from '@/i18n/config';
@@ -18,18 +18,26 @@ export function LanguageSwitcher({
   className,
 }: LanguageSwitcherProps) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const [switching, setSwitching] = useState(false);
 
   async function switchLocale(locale: AppLocale) {
-    if (locale === currentLocale) return;
-    await fetch('/api/locale', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ locale }),
-    });
-    startTransition(() => {
+    if (locale === currentLocale || switching) return;
+    setSwitching(true);
+    try {
+      const res = await fetch('/api/locale', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ locale }),
+      });
+      if (res.ok && typeof document !== 'undefined') {
+        document.documentElement.lang = locale;
+      }
       router.refresh();
-    });
+    } catch {
+      router.refresh();
+    } finally {
+      setSwitching(false);
+    }
   }
 
   return (
@@ -50,7 +58,7 @@ export function LanguageSwitcher({
           <button
             key={code}
             type="button"
-            disabled={isPending}
+            disabled={switching}
             onClick={() => switchLocale(code)}
             aria-pressed={active}
             className={cn(

@@ -108,7 +108,7 @@ export function createJobPost(
   }
 ): JobSeed {
   const store = getDemoStore();
-  const occ = OCCUPATIONS_SEED.find((o) => o.slug === input.occupation_slug) ?? OCCUPATIONS_SEED[0];
+  const occ = OCCUPATIONS_SEED.find((o) => o.slug === input.occupation_slug) ?? OCCUPATIONS_SEED[0]!;
 
   const cityCoords: Record<string, [number, number]> = {
     pune: [18.5204, 73.8567],

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -23,9 +23,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { TradeIcon } from '@/components/kaamsetu/trade-icon';
+import { DISCOVERY_PAGE_SIZE } from '@/constants/india-workforce';
 import { OCCUPATIONS_SEED } from '@/data/seed';
-import type { JobWithMeta } from '@/lib/services/jobs-service';
 import { formatINR, haversineDistanceKm } from '@/lib/utils';
+import type { JobWithMeta } from '@/lib/services/jobs-service';
 import type { UrgencyLevel, UserRole } from '@/types/domain';
 
 interface JobsFeedClientProps {
@@ -41,6 +42,8 @@ export function JobsFeedClient({
 }: JobsFeedClientProps) {
   const router = useRouter();
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
+  const [visibleCount, setVisibleCount] = useState(DISCOVERY_PAGE_SIZE);
   const [occupation, setOccupation] = useState('all');
   const [city, setCity] = useState('all');
   const [urgency, setUrgency] = useState<UrgencyLevel | 'all'>('all');
@@ -73,7 +76,7 @@ export function JobsFeedClient({
   }
 
   const filteredJobs = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return initialJobs
       .filter((j) => {
         if (occupation !== 'all' && j.occupation_slug !== occupation) return false;
@@ -93,7 +96,7 @@ export function JobsFeedClient({
           ? haversineDistanceKm(userCoords.lat, userCoords.lng, j.latitude, j.longitude)
           : j.distanceKm,
       }));
-  }, [initialJobs, query, occupation, city, urgency, userCoords]);
+  }, [initialJobs, deferredQuery, occupation, city, urgency, userCoords]);
 
   async function submitApplication(e: React.FormEvent) {
     e.preventDefault();
@@ -161,6 +164,7 @@ export function JobsFeedClient({
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search jobs by skill, area, or trade"
               placeholder="Search wiring, plaster, modular kitchen, Pune..."
               className="pl-11"
             />
@@ -208,7 +212,7 @@ export function JobsFeedClient({
 
       {/* Jobs Grid */}
       <div className="grid gap-5 md:grid-cols-2">
-        {filteredJobs.map((job) => {
+        {filteredJobs.slice(0, visibleCount).map((job) => {
           const occ = OCCUPATIONS_SEED.find((o) => o.slug === job.occupation_slug);
           const alreadyApplied = appliedJobIds.includes(job.id);
           const budgetText =
@@ -336,6 +340,18 @@ export function JobsFeedClient({
           );
         })}
       </div>
+
+      {filteredJobs.length > visibleCount && (
+        <div className="flex justify-center">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setVisibleCount((c) => c + DISCOVERY_PAGE_SIZE)}
+          >
+            Show More Jobs ({filteredJobs.length - visibleCount} remaining)
+          </Button>
+        </div>
+      )}
 
       {/* 1-Tap Apply Modal */}
       <Dialog open={Boolean(applyJob)} onOpenChange={() => setApplyJob(null)}>

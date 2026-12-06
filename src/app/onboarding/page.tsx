@@ -145,7 +145,7 @@ export default async function OnboardingPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-secondary">
             <CheckCircle2 className="h-5 w-5 text-emerald-700" />
-            Phase 1 MVP Core Active
+            Verified Digital Workspace Active
           </CardTitle>
           <CardDescription>
             Digital profile editing, before/after work portfolio uploads with SHA-256 & EXIF checks,

@@ -1,28 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseStrictBody } from '@/lib/security/api-guard';
+import { enforceRateLimit } from '@/lib/security/sanitize';
+import { validateAndSanitizeMediaUrl } from '@/lib/security/upload-validation';
 import { createJobPost, listJobs } from '@/lib/services/jobs-service';
 import { getOrCreateWorkerForSession } from '@/lib/services/workers-service';
+import { CreateJobStrictSchema } from '@/schemas/api-schemas';
 import type { JobStatus, UrgencyLevel } from '@/types/domain';
-
-const CreateJobSchema = z.object({
-  title: z.string().trim().min(5).max(140),
-  occupation_slug: z.string().trim().min(1),
-  required_skills: z.array(z.string().trim().min(1).max(50)).max(12),
-  description: z.string().trim().min(15).max(1500),
-  workers_needed: z.number().int().min(1).max(200).default(1),
-  city: z.string().trim().min(2).max(60),
-  area: z.string().trim().min(2).max(80),
-  pincode: z.string().regex(/^\d{6}$/, 'Enter valid 6-digit pincode'),
-  budget_type: z.enum(['fixed', 'range', 'per_day']),
-  budget_min_inr: z.number().int().min(100).max(5_000_000),
-  budget_max_inr: z.number().int().min(100).max(10_000_000),
-  duration_label: z.string().trim().min(1).max(40),
-  start_date: z.string().min(4).max(20),
-  urgency: z.enum(['normal', 'urgent', 'today']),
-  preferred_language: z.enum(['en', 'hi', 'mr', 'ta', 'te', 'kn', 'bn', 'gu']).default('hi'),
-  site_photo_urls: z.array(z.string().max(2_500_000)).max(4).optional(),
-});
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
@@ -59,17 +43,30 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const rl = enforceRateLimit(`job-post:${session.id}`, 15, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: rl.error }, { status: 429 });
+  }
+
   try {
-    const body = await req.json();
-    const parsed = CreateJobSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? 'Invalid job fields' },
-        { status: 400 }
-      );
+    const bodyRes = await parseStrictBody(req, CreateJobStrictSchema, 'Invalid job fields');
+    if (!bodyRes.ok) {
+      return bodyRes.response;
     }
 
-    const job = createJobPost(session, parsed.data);
+    const sanitizedPhotos: string[] = [];
+    for (const url of bodyRes.data.site_photo_urls ?? []) {
+      const check = validateAndSanitizeMediaUrl(url, 'image', 2_500_000);
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error }, { status: 400 });
+      }
+      sanitizedPhotos.push(check.sanitizedUrl);
+    }
+
+    const job = createJobPost(session, {
+      ...bodyRes.data,
+      site_photo_urls: sanitizedPhotos.length > 0 ? sanitizedPhotos : bodyRes.data.site_photo_urls,
+    });
     return NextResponse.json({ ok: true, job }, { status: 201 });
   } catch {
     return NextResponse.json({ error: 'Unable to create job' }, { status: 500 });

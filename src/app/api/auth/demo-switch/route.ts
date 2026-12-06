@@ -1,21 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { z } from 'zod';
 import { CUSTOMERS_AND_ADMIN_SEED, WORKERS_SEED } from '@/data/seed';
 import { DEFAULT_LOCALE, isValidLocale, LOCALE_COOKIE_NAME } from '@/i18n/config';
 import { setSessionCookie } from '@/lib/auth/session';
+import { isDemoMode } from '@/lib/env';
+import { parseStrictBody } from '@/lib/security/api-guard';
+import { enforceRateLimit, getRequestIp } from '@/lib/security/sanitize';
+import { DemoSwitchSchema } from '@/schemas/api-schemas';
 import type { SessionUser } from '@/types/domain';
 
-const DemoSwitchSchema = z.object({
-  persona: z.enum(['worker', 'customer', 'contractor', 'admin']),
-});
-
 export async function POST(req: NextRequest) {
+  if (!isDemoMode()) {
+    return NextResponse.json(
+      { error: 'Demo persona switching is disabled outside Demo Mode.' },
+      { status: 403 }
+    );
+  }
+
+  const rl = enforceRateLimit(`demo-switch:${getRequestIp(req)}`, 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: rl.error }, { status: 429 });
+  }
+
   try {
-    const body = await req.json();
-    const parsed = DemoSwitchSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid persona' }, { status: 400 });
+    const bodyRes = await parseStrictBody(req, DemoSwitchSchema, 'Invalid persona');
+    if (!bodyRes.ok) {
+      return bodyRes.response;
     }
 
     const cookieStore = await cookies();
@@ -24,8 +34,8 @@ export async function POST(req: NextRequest) {
 
     let sessionUser: SessionUser;
 
-    if (parsed.data.persona === 'worker') {
-      const worker = WORKERS_SEED[0]; // Ramesh Kamble (KS-MH-26-A7K2P9)
+    if (bodyRes.data.persona === 'worker') {
+      const worker = WORKERS_SEED[0]!; // Ramesh Kamble (KS-MH-26-A7K2P9)
       sessionUser = {
         id: worker.user_id,
         role: 'worker',
@@ -41,8 +51,8 @@ export async function POST(req: NextRequest) {
       };
     } else {
       const match =
-        CUSTOMERS_AND_ADMIN_SEED.find((c) => c.role === parsed.data.persona) ??
-        CUSTOMERS_AND_ADMIN_SEED[0];
+        CUSTOMERS_AND_ADMIN_SEED.find((c) => c.role === bodyRes.data.persona) ??
+        CUSTOMERS_AND_ADMIN_SEED[0]!;
       sessionUser = {
         id: match.user_id,
         role: match.role,

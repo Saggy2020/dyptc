@@ -1,5 +1,9 @@
 # KAAM-SETU
 # Website: https://dyptc.vercel.app/
+
+[![Vitest Coverage](https://img.shields.io/badge/Coverage-95.5%25%20Stmts%20%7C%2085.5%25%20Branches-15803D)](./TESTING.md)
+[![WCAG Axe](https://img.shields.io/badge/Axe%20WCAG-0%20Violations-0F2A4A)](./tests/e2e/kaamsetu.spec.ts)
+[![CI Workflow](https://img.shields.io/badge/CI-GitHub%20Actions-BA3D08)](./.github/workflows/ci.yml)
 > **Har Hunar Ki Pehchaan. Har Worker Ko Kaam.**
 > *Digital Professional Identity, Verified Work Portfolio & Employment Ecosystem for India's Skilled Workforce*
 
@@ -117,27 +121,41 @@ Defined across `supabase/migrations/0001..0004`:
 
 ---
 
-## 6. Verification & Testing
+## 6. Project Structure & Scripts
 
-```powershell
-# TypeScript strict check
-npm run typecheck
-
-# ESLint check
-npm run lint
-
-# Unit tests (Bharosa Score, Haversine, Matching Engine, AI Fallbacks, Moderation)
-npm test
-
-# Production build
-npm run build
-
-# Playwright E2E critical flow test (requires Playwright browser binaries)
-npm run test:e2e
 ```
+src/
+├── app/            # Next.js 15 App Router pages + /api/* route handlers
+├── components/
+│   ├── kaamsetu/   # Domain client islands & navigation shell
+│   └── ui/         # Accessible UI primitives + ErrorBoundary
+├── constants/      # Centralized domain constants & rate-limit budgets
+├── data/seed/      # 55 seeded Indian workers, 12 trades, 18 jobs, portfolios
+├── features/       # Domain facades & modular sub-views (discovery, dashboard, portfolio, workers, jobs, trust, qr, ai, i18n, admin)
+├── i18n/ & messages/ # next-intl configuration + EN/HI/MR dictionaries
+├── lib/            # logger.ts, errors.ts, utils.ts, env.ts, auth/, ai/, qr/, trust/, services/, security/
+└── schemas/        # Strict .strict() Zod validation schemas
+```
+
+| Script | Purpose |
+| --- | --- |
+| `npm run dev` | Start Next.js development server |
+| `npm run lint` | Run Next ESLint (`jsx-a11y/recommended`, `import/order`, strict TS rules) |
+| `npm run typecheck` | Run strict `tsc --noEmit` (`strict: true`, `noUncheckedIndexedAccess: true`) |
+| `npm test` / `npm run test:watch` | Run Vitest unit, component & API tests |
+| `npm run test:coverage` | Enforce `>= 85%` V8 coverage on statements, branches, functions & lines |
+| `npm run build` | Run `test:coverage` gate followed by `next build` |
+| `npm run test:e2e` | Run Playwright E2E & `@axe-core/playwright` WCAG audit |
+| `npm run seed` | Seed Supabase PostgreSQL database (`scripts/seed.ts`) |
 
 ---
 
-## 7. Additional Hackathon Docs
+## 7. Known Limitations, Roadmap & Documentation
+
+- **Simulated Demo Mode vs Live External Providers**: SMS OTP (`123456` in explicit demo mode), DigiLocker eKYC, and WhatsApp Business alerts are documented abstractions ready to swap with production Indian gateways (`MSG91`, `Setu`/`DigiLocker`, `WhatsApp Cloud API`).
+- **Roadmap**: Offline Background Sync queue for rural job/portfolio drafts, DigiLocker OAuth verification, UPI milestone escrow integration, and additional regional languages (Tamil, Telugu, Kannada, Bengali, Gujarati).
+- **License**: MIT License.
+- **Docs**: [`ARCHITECTURE.md`](./ARCHITECTURE.md) • [`TESTING.md`](./TESTING.md) • [`CONTRIBUTING.md`](./CONTRIBUTING.md) • [`AUDIT.md`](./AUDIT.md)
+
 - [3-Minute Demo Walkthrough Script](docs/DEMO_SCRIPT.md)
 - [Pitch Outline, Limitations & Roadmap](docs/PITCH_AND_LIMITATIONS.md)

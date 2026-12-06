@@ -18,6 +18,10 @@ export async function GET() {
   const exportBundle = {
     exportedAt: new Date().toISOString(),
     dpdpNotice: 'Personal data export under India Digital Personal Data Protection Act',
+    dpdpConsentRecord: {
+      consented: session.dpdpConsented ?? true,
+      policyUrl: '/privacy',
+    },
     account: session,
     workerProfile: worker,
     portfolioProjects: worker
@@ -25,6 +29,26 @@ export async function GET() {
       : [],
     workHistory: worker
       ? store.workHistory.filter((h) => h.worker_profile_id === worker.id)
+      : [],
+    applications: worker
+      ? store.applications.filter((a) => a.worker_profile_id === worker.id)
+      : store.applications.filter((a) =>
+          store.jobs.some((j) => j.id === a.job_id && j.poster_user_id === session.id)
+        ),
+    directRequests: store.directRequests.filter(
+      (d) => d.customer_user_id === session.id || (worker && d.worker_profile_id === worker.id)
+    ),
+    earnings: worker ? store.earnings.filter((e) => e.worker_profile_id === worker.id) : [],
+    verifications: worker
+      ? store.verifications
+          .filter((v) => v.worker_profile_id === worker.id)
+          .map((v) => ({
+            id: v.id,
+            doc_type: v.doc_type,
+            target_level: v.target_level,
+            status: v.status,
+            created_at: v.created_at,
+          }))
       : [],
     notifications: store.notifications.filter((n) => n.user_id === session.id),
   };

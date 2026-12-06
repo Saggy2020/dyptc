@@ -1,13 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseStrictBody } from '@/lib/security/api-guard';
 import { resolveModerationReport } from '@/lib/services/trust-service';
-
-const ModerateSchema = z.object({
-  status: z.enum(['under_review', 'resolved', 'dismissed']),
-  resolutionNote: z.string().trim().min(3).max(400),
-  suspendReportedUser: z.boolean().default(false),
-});
+import { AdminModerateReportStrictSchema } from '@/schemas/api-schemas';
 
 export async function PATCH(
   req: NextRequest,
@@ -19,21 +14,21 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const body = await req.json();
-  const parsed = ModerateSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? 'Resolution note required' },
-      { status: 400 }
-    );
+  const bodyRes = await parseStrictBody(
+    req,
+    AdminModerateReportStrictSchema,
+    'Resolution note required'
+  );
+  if (!bodyRes.ok) {
+    return bodyRes.response;
   }
 
   const res = resolveModerationReport(
     session,
     id,
-    parsed.data.status,
-    parsed.data.resolutionNote,
-    parsed.data.suspendReportedUser
+    bodyRes.data.status,
+    bodyRes.data.resolutionNote,
+    bodyRes.data.suspendReportedUser
   );
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: 404 });

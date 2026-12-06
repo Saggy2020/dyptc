@@ -137,11 +137,17 @@ export function ReportModal({
                   id="rep-details"
                   value={details}
                   onChange={(e) => setDetails(e.target.value)}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'rep-form-error' : undefined}
                   placeholder="Describe what happened, dates, or agreed wage details..."
                   required
                 />
               </div>
-              {error && <p className="text-xs font-semibold text-red-700">{error}</p>}
+              {error && (
+                <p id="rep-form-error" role="alert" className="text-xs font-semibold text-red-700">
+                  {error}
+                </p>
+              )}
               <Button type="submit" variant="destructive" className="w-full" disabled={busy}>
                 {busy ? 'Submitting...' : 'Submit Report'}
               </Button>

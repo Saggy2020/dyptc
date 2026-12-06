@@ -64,14 +64,18 @@ export function PostJobForm({ defaultCity = 'Pune' }: { defaultCity?: string }) 
         setDurationLabel(d.duration_label);
         setUrgency(d.urgency);
         setAiDraftNotice(`AI Suggested (${data.provider}) — review & edit fields before publishing.`);
+      } else {
+        setAiDraftNotice('AI Job-Assist could not parse right now — please fill fields below.');
       }
+    } catch {
+      setAiDraftNotice('Network offline — please fill the job form directly below.');
     } finally {
       setAiDrafting(false);
     }
   }
 
   const selectedOcc = useMemo(
-    () => OCCUPATIONS_SEED.find((o) => o.slug === occSlug) ?? OCCUPATIONS_SEED[0],
+    () => OCCUPATIONS_SEED.find((o) => o.slug === occSlug) ?? OCCUPATIONS_SEED[0]!,
     [occSlug]
   );
 
@@ -125,6 +129,8 @@ export function PostJobForm({ defaultCity = 'Pune' }: { defaultCity?: string }) 
       }
       router.push(`/jobs/${data.job.id}`);
       router.refresh();
+    } catch {
+      setError('Network error while posting job. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -196,9 +202,10 @@ export function PostJobForm({ defaultCity = 'Pune' }: { defaultCity?: string }) 
           </div>
 
           <div className="space-y-2">
-            <Label>Required Skills</Label>
+            <Label htmlFor="j-skill">Required Skills</Label>
             <div className="flex gap-2">
               <Input
+                id="j-skill"
                 value={skillInput}
                 onChange={(e) => setSkillInput(e.target.value)}
                 placeholder="Add skill e.g. CPVC Fitting"

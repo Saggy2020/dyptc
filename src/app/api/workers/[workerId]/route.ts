@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentSession } from '@/lib/auth/session';
-import { getWorkerDetails } from '@/lib/services/workers-service';
+import { canViewWorkerPhone, getWorkerDetails } from '@/lib/services/workers-service';
 import { maskPhoneNumber } from '@/lib/utils';
 
 export async function GET(
@@ -17,7 +17,7 @@ export async function GET(
     return NextResponse.json({ error: 'Worker not found' }, { status: 404 });
   }
 
-  const canSeeContact = details.worker.show_phone_public || Boolean(session);
+  const canSeeContact = canViewWorkerPhone(details.worker, session);
 
   return NextResponse.json({
     ...details,

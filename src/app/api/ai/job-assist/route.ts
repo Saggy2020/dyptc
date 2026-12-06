@@ -3,11 +3,9 @@ import { z } from 'zod';
 import { fallbackJobAssist } from '@/lib/ai/fallbacks';
 import { generateStructuredWithFallback } from '@/lib/ai/gemini-client';
 import { AI_PROMPTS } from '@/lib/ai/prompts';
-
-const JobAssistInputSchema = z.object({
-  plainDescription: z.string().trim().min(6).max(900),
-  cityHint: z.string().max(60).default('Pune'),
-});
+import { parseStrictBody } from '@/lib/security/api-guard';
+import { enforceRateLimit, getRequestIp } from '@/lib/security/sanitize';
+import { JobAssistStrictSchema } from '@/schemas/api-schemas';
 
 const JobAssistOutputSchema = z.object({
   title: z.string(),
@@ -24,17 +22,26 @@ const JobAssistOutputSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const rl = enforceRateLimit(`ai-job-assist:${getRequestIp(req)}`, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: rl.error }, { status: 429 });
+  }
+
   try {
-    const body = await req.json();
-    const parsed = JobAssistInputSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: 'Describe what work you need done.' }, { status: 400 });
+    const bodyRes = await parseStrictBody(
+      req,
+      JobAssistStrictSchema,
+      'Describe what work you need done.'
+    );
+    if (!bodyRes.ok) {
+      return bodyRes.response;
     }
 
     const res = await generateStructuredWithFallback({
-      prompt: AI_PROMPTS.jobAssist(parsed.data.plainDescription, parsed.data.cityHint),
+      prompt: AI_PROMPTS.jobAssist(bodyRes.data.plainDescription, bodyRes.data.cityHint),
       schema: JobAssistOutputSchema,
-      fallback: () => fallbackJobAssist(parsed.data.plainDescription, parsed.data.cityHint),
+      fallback: () =>
+        fallbackJobAssist(bodyRes.data.plainDescription, bodyRes.data.cityHint),
     });
 
     return NextResponse.json({

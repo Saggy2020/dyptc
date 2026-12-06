@@ -1,15 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseStrictBody } from '@/lib/security/api-guard';
+import { enforceRateLimit } from '@/lib/security/sanitize';
 import { applyToJob } from '@/lib/services/jobs-service';
 import { getOrCreateWorkerForSession } from '@/lib/services/workers-service';
 import { getDemoStore } from '@/lib/store/demo-store';
-
-const ApplySchema = z.object({
-  jobId: z.string().min(1),
-  note: z.string().trim().max(400).optional(),
-  proposedRateInr: z.number().int().min(100).max(5_000_000).optional(),
-});
+import { ApplyJobStrictSchema } from '@/schemas/api-schemas';
 
 export async function GET() {
   const session = await getCurrentSession();
@@ -40,16 +36,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Only worker accounts can apply for jobs' }, { status: 403 });
   }
 
-  const body = await req.json();
-  const parsed = ApplySchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? 'Invalid application data' },
-      { status: 400 }
-    );
+  const rl = enforceRateLimit(`job-apply:${session.id}`, 25, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: rl.error }, { status: 429 });
   }
 
-  const result = applyToJob(session, parsed.data);
+  const bodyRes = await parseStrictBody(req, ApplyJobStrictSchema, 'Invalid application data');
+  if (!bodyRes.ok) {
+    return bodyRes.response;
+  }
+
+  const result = applyToJob(session, bodyRes.data);
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 400 });
   }

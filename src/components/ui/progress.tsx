@@ -10,6 +10,7 @@ export function Progress({ value, className, ...props }: ProgressProps) {
   return (
     <div
       role="progressbar"
+      aria-label={props['aria-label'] ?? 'Progress indicator'}
       aria-valuenow={clamped}
       aria-valuemin={0}
       aria-valuemax={100}

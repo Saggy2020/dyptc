@@ -1,15 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getCurrentSession } from '@/lib/auth/session';
+import { parseStrictBody } from '@/lib/security/api-guard';
+import { enforceRateLimit } from '@/lib/security/sanitize';
 import { getOrCreateWorkerForSession } from '@/lib/services/workers-service';
 import { getDemoStore } from '@/lib/store/demo-store';
-
-const AddEarningSchema = z.object({
-  title: z.string().trim().min(3).max(120),
-  client_name: z.string().trim().min(2).max(80),
-  amount_inr: z.number().int().min(50).max(5_000_000),
-  date: z.string().min(4).max(20),
-});
+import { AddEarningStrictSchema } from '@/schemas/api-schemas';
 
 export async function GET() {
   const session = await getCurrentSession();
@@ -31,13 +26,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Worker account required' }, { status: 403 });
   }
 
-  const body = await req.json();
-  const parsed = AddEarningSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? 'Invalid earning entry' },
-      { status: 400 }
-    );
+  const rl = enforceRateLimit(`earnings:${session.id}`, 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: rl.error }, { status: 429 });
+  }
+
+  const bodyRes = await parseStrictBody(req, AddEarningStrictSchema, 'Invalid earning entry');
+  if (!bodyRes.ok) {
+    return bodyRes.response;
   }
 
   const store = getDemoStore();
@@ -45,10 +41,10 @@ export async function POST(req: NextRequest) {
   const entry = {
     id: `earn-${Date.now()}`,
     worker_profile_id: worker.id,
-    title: parsed.data.title,
-    client_name: parsed.data.client_name,
-    amount_inr: parsed.data.amount_inr,
-    date: parsed.data.date,
+    title: bodyRes.data.title,
+    client_name: bodyRes.data.client_name,
+    amount_inr: bodyRes.data.amount_inr,
+    date: bodyRes.data.date,
     source: 'self_reported' as const,
   };
 

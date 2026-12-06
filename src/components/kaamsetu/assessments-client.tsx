@@ -20,7 +20,7 @@ export function AssessmentsClient({
   isWorker,
 }: AssessmentsClientProps) {
   const [bank, setBank] = useState(initialBank);
-  const [selected, setSelected] = useState<AssessmentBankEntry>(initialBank[0]);
+  const [selected, setSelected] = useState<AssessmentBankEntry>(initialBank[0]!);
   const [answers, setAnswers] = useState<number[]>([]);
   const [result, setResult] = useState<{
     scorePercentage: number;

@@ -16,7 +16,7 @@ export default function DesignSystemPage() {
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
       <div>
         <h1 className="text-3xl font-extrabold text-secondary">
-          KAAM-SETU Design System (Phase 0)
+          KAAM-SETU Design System & Accessibility Tokens
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Warm sandstone surfaces, saffron action tokens, deep trust blue headers, WCAG AA contrast,
